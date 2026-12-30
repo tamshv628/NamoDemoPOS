@@ -1,0 +1,2190 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>POS Manager — ระบบขายหน้าร้านครบวงจร (v2)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{
+  --bg:#f6f3ee;
+  --surface:#ffffff;
+  --surface-2:#f8fafc;
+  --ink:#172033;
+  --muted:#64748b;
+  --line:#d6d3cd;
+  --teal:#0f766e;
+  --teal-hover:#0d5f59;
+  --teal-soft:#ecfdf5;
+  --amber:#d97706;
+  --amber-soft:#fffbeb;
+  --emerald:#059669;
+  --err:#dc2626;
+  --err-soft:#fef2f2;
+  --radius:14px;
+  --shadow:0 4px 16px rgba(23,32,51,.06);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+  font:14px/1.45 "Inter",system-ui,-apple-system,"Noto Sans Thai","Noto Sans Lao",sans-serif;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:9px 13px;font-weight:700;transition:.15s}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+input,select,textarea{
+  width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:10px;
+  background:#fff;outline:none;transition:.15s;
+}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,118,110,.14);
+}
+
+/* Topbar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:#0f172a;color:#fff;padding:10px 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  box-shadow:0 4px 18px rgba(15,23,42,.18);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--teal);display:grid;place-items:center;font-size:18px;flex-shrink:0}
+.brand h1{margin:0;font-size:16px;font-weight:800}
+.brand small{color:#cbd5e1;font-size:11.5px;display:block}
+.nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;max-width:100%}
+.nav button{background:transparent;color:#cbd5e1;padding:7px 11px;font-size:12.5px;white-space:nowrap}
+.nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.nav button.active{background:var(--teal);color:#fff}
+.top-right{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap}
+.pill{
+  padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.12);
+  color:#e2e8f0;font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.pill.ok .dot{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25)}
+
+/* Views */
+.view{display:none;padding:12px 14px 48px}
+.view.active{display:block;animation:fadeIn .16s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* Shift warning banner */
+.shift-banner{
+  background:var(--amber-soft);border:1.5px solid #fcd34d;color:#92400e;
+  border-radius:12px;padding:9px 13px;margin-bottom:10px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:13px;font-weight:700;
+}
+
+/* Sticky Total Bar */
+.sticky-total{
+  position:sticky;top:60px;z-index:30;
+  background:linear-gradient(135deg,#064e3b 0%,#0f766e 100%);
+  color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  box-shadow:0 8px 24px rgba(6,78,59,.22);
+}
+.sticky-total small{color:#d1fae5;font-size:11.5px;display:block}
+.sticky-total .amt{
+  font-size:22px;font-weight:900;letter-spacing:-.02em;
+  color:var(--emerald);background:#ecfdf5;padding:2px 10px;border-radius:10px;
+  display:inline-block;margin-top:2px;
+}
+.sticky-total .fx{font-size:11.5px;color:#a7f3d0;margin-top:3px}
+.sticky-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn-pay-now{background:#fff;color:#065f46;padding:10px 16px;font-size:14px;font-weight:900;border-radius:12px}
+
+/* POS Grid */
+.pos-grid{display:grid;grid-template-columns:1fr 380px;gap:12px;align-items:start}
+@media(max-width:960px){
+  .pos-grid{grid-template-columns:1fr}
+  .cart.mobile-hidden{display:none}
+}
+.pos-left{display:flex;flex-direction:column;gap:10px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.scan-wrap{position:relative;flex:1;min-width:200px}
+.scan-wrap input{padding-right:108px}
+.cam-icon-btn{
+  position:absolute;right:62px;top:50%;transform:translateY(-50%);
+  padding:4px 8px;font-size:13px;line-height:1;border-radius:8px;
+  background:#f1f5f9;color:#0f172a;
+}
+.scan-badge{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  font-size:11px;font-weight:800;padding:3px 7px;border-radius:999px;
+  background:#e2e8f0;color:#334155;pointer-events:none;
+}
+.scan-badge.ready{background:#dcfce7;color:#166534}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cat-btn{background:#fff;border:1.5px solid var(--line);color:var(--ink);padding:6px 12px;border-radius:999px;font-size:12.5px;white-space:nowrap}
+.cat-btn.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+
+.products{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.p-card{
+  background:#fff;border:1.5px solid var(--line);border-radius:13px;padding:11px;
+  display:flex;flex-direction:column;gap:5px;cursor:pointer;box-shadow:var(--shadow);transition:.12s;
+  position:relative;
+}
+.p-card:hover{border-color:var(--teal);transform:translateY(-1px)}
+.p-swatch{height:6px;border-radius:999px;margin-bottom:2px}
+.p-card strong{font-size:13.5px;line-height:1.25}
+.p-card .p-meta{font-size:11px;color:var(--muted)}
+.p-card .p-price-row{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.p-card .p-price{font-weight:900;color:var(--teal);font-size:16px}
+.p-card .p-mode{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:#e0f2fe;color:#075985}
+.p-card .p-mode.ws{background:#fef3c7;color:#92400e}
+.p-card.low{border-color:var(--amber)}
+.p-card.out{opacity:.62}
+
+/* Cart */
+.cart{
+  position:sticky;top:148px;
+  background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  display:flex;flex-direction:column;max-height:calc(100vh - 168px);box-shadow:var(--shadow);
+}
+@media(max-width:960px){.cart{position:static;max-height:none}}
+.cart-head{padding:11px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.cart-items{flex:1;overflow:auto;padding:8px 10px;display:flex;flex-direction:column;gap:8px;min-height:160px}
+.c-item{border:1px solid var(--line);border-radius:10px;padding:8px 9px;background:var(--surface-2)}
+.c-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.c-qty{display:flex;align-items:center;gap:4px}
+.c-qty button{padding:3px 8px;background:#e2e8f0;font-size:13px;border-radius:7px}
+.cart-foot{padding:11px 12px;border-top:1px solid var(--line);background:#fafaf9;border-radius:0 0 14px 14px}
+.sum-line{display:flex;justify-content:space-between;font-size:13px;margin:3px 0}
+.sum-total{display:flex;justify-content:space-between;font-size:19px;font-weight:900;color:var(--emerald);margin:6px 0 8px}
+
+/* Cards & Tables */
+.container{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.card h2{margin:0;font-size:15.5px;font-weight:800}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:720px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat small{color:var(--muted);font-size:12px}
+.stat strong{display:block;font-size:20px;margin-top:3px}
+.stat.ok strong{color:var(--emerald)}
+.stat.warn strong{color:var(--amber)}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 9px;border-bottom:1px solid #e5e7eb;text-align:left}
+th{color:var(--muted);font-size:12px;font-weight:700;background:#f8fafc;white-space:nowrap}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.b-ok{background:#dcfce7;color:#166534}
+.b-warn{background:#fef3c7;color:#92400e}
+.b-err{background:#fee2e2;color:#991b1b}
+.b-info{background:#e0f2fe;color:#075985}
+
+.btn-primary{background:var(--teal);color:#fff}
+.btn-primary:hover:not(:disabled){background:var(--teal-hover)}
+.btn-amber{background:var(--amber);color:#fff}
+.btn-soft{background:var(--teal-soft);color:var(--teal);border:1px solid #99f6e4}
+.btn-ghost{background:#f1f5f9;color:#334155}
+.btn-danger{background:var(--err-soft);color:var(--err)}
+.btn-sm{padding:6px 9px;font-size:12px;border-radius:8px}
+.row-actions{display:flex;gap:5px;flex-wrap:wrap}
+.quick-cash{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.quick-cash button{background:#e2e8f0;color:#0f172a;padding:6px 10px;font-size:12px;border-radius:8px}
+.quick-cash button:hover{background:#cbd5e1}
+
+/* Modal & Toast */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:60}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:480px;max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.28)}
+.modal h3{margin:0 0 12px;font-size:16px;font-weight:800}
+.field{margin-bottom:9px}
+.field label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:4px}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+
+/* Camera Scanner Overlay (z-index above modal so item edit modal stays open) */
+.cam-bg{position:fixed;inset:0;background:rgba(15,23,42,.72);display:none;align-items:center;justify-content:center;padding:14px;z-index:75}
+.cam-bg.open{display:flex}
+
+.toast{
+  position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;
+  font-size:13px;font-weight:700;z-index:90;display:none;
+  box-shadow:0 10px 25px rgba(0,0,0,.25);max-width:92vw;text-align:center;
+}
+.toast.show{display:block}
+.muted{color:var(--muted);font-size:12.5px}
+.hidden{display:none!important}
+
+/* สีของรายงานตอนพิมพ์ */
+.rpt{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rpt h2{background:#0f766e;color:#fff;padding:10px 12px;border-radius:6px;margin:0 0 8px}
+.rpt h3{color:#0f766e;border-bottom:2px solid #0f766e;padding-bottom:3px}
+.rpt p{background:#ecfdf5;border-left:4px solid #0f766e;padding:6px 10px}
+.rpt table th,.rpt table.rows tr:first-child td{background:#ccfbf1;color:#134e4a;font-weight:bold}
+.rpt table tr:nth-child(even) td{background:#f1f5f9}
+.rpt td.st-low{background:#fef3c7!important;color:#92400e;font-weight:bold}
+.rpt td.st-out{background:#fee2e2!important;color:#b91c1c;font-weight:bold}
+@media print{
+  body>*:not(#printSheet){display:none!important}
+  #printSheet{display:block!important;padding:0;margin:0}
+  #printSheet img{width:100%;display:block}
+  @page{margin:0}
+}
+#view-booth .card { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+#view-booth input { width: 100%; min-height: 48px; padding: 10px 14px; }
+#view-booth .card > button { min-height: 48px; padding: 10px 16px; }
+#view-booth .card > h3 { margin: 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">🧾</div>
+    <div>
+      <h1 id="storeTitle">POS Manager</h1>
+      <small id="shiftBadge">กะ: ยังไม่เปิดกะ · ผู้ใช้: เจ้าของร้าน</small>
+    </div>
+  </div>
+  <nav class="nav" id="mainNav" aria-label="เมนูหลัก">
+    <button class="active" data-view="pos">ขายหน้าร้าน</button>
+    <button data-view="boothsell">ขายหน้าบูธ</button>
+<button data-view="booth">เบิกของเข้าบูธ</button>
+<button data-view="boothbills">บิลบูธ</button>
+<button data-view="tickets">บิลพัก (<span id="ticketCount">0</span>)</button>
+    <button data-view="items">สินค้า</button>
+    <button data-view="barcode">บาร์โค้ด</button>
+    <button data-view="inventory">สต็อก/PO</button>
+    <button data-view="customers">ลูกค้า/แต้ม</button>
+    <button data-view="receipts">บิลขาย/คืนเงิน</button>
+    <button data-view="reports">สรุปยอด</button>
+    <button data-view="stockreport">รายงานสต็อก</button>
+    <button data-view="settings">ตั้งค่า/พนักงาน</button>
+  </nav>
+  <div class="top-right">
+    <span class="pill adv-print hidden" id="btPill"><span class="dot"></span><span id="btText">เครื่องพิมพ์: ออฟไลน์</span></span>
+    <button class="btn-ghost btn-sm" id="switchEmpBtn">ออกจากระบบ</button>
+    <button class="btn-amber btn-sm" id="shiftBtn">เปิดกะ</button>
+  </div>
+</header>
+
+<!-- 1. POS -->
+<section class="view active" id="view-pos">
+  <div class="shift-banner hidden" id="shiftWarningBanner">
+    <span>⚠️ ยังไม่ได้เปิดกะ — แนะนำให้เปิดกะเพื่อสรุปยอดเงินสดสิ้นวันให้ตรง</span>
+    <button class="btn-amber btn-sm" id="bannerOpenShiftBtn">เปิดกะตอนนี้</button>
+  </div>
+
+  <div class="sticky-total" id="stickyTotalBar" aria-live="polite">
+    <div>
+      <small id="stickyMeta">ยอดสุทธิ · 0 รายการ</small>
+      <div class="amt" id="stickyGrandTotal">0 LAK</div>
+      <div class="fx" id="stickyFx">≈ 0.00 THB | $0.00 USD</div>
+    </div>
+    <div class="sticky-actions">
+      <button class="btn-ghost btn-sm" id="lastReceiptBtn" title="ดูบิลล่าสุด">บิลล่าสุด</button>
+      <button class="btn-soft btn-sm" id="toggleCartBtn">ตะกร้า (<span id="cartBadge">0</span>)</button>
+      <button class="btn-pay-now" id="stickyCheckoutBtn">รับชำระเงิน</button>
+    </div>
+  </div>
+
+  <div class="pos-grid">
+    <div class="pos-left">
+      <div class="card" style="padding:10px">
+        <div class="toolbar">
+          <div class="scan-wrap">
+            <input id="scanInput" placeholder="ค้นหาชื่อสินค้า / SKU หรือยิงบาร์โค้ด (กด / หรือ F2)">
+            <button type="button" class="cam-icon-btn" id="camScanBtn" title="สแกนด้วยกล้อง">📷</button>
+            <span class="scan-badge ready" id="scanStatusBadge">READY</span>
+          </div>
+          <select id="posSaleMode" style="max-width:130px" aria-label="โหมดราคา">
+            <option value="ขายปลีก">ขายปลีก</option>
+            <option value="ขายส่ง">ขายส่ง</option>
+          </select>
+          <select id="customerSelect" style="max-width:190px"><option value="">ลูกค้าทั่วไป</option></select>
+          <button class="btn-soft btn-sm" id="quickAddBtn">+ สินค้าด่วน</button>
+        </div>
+        <div class="cats" id="catBar" style="margin-top:8px"></div>
+      </div>
+      <div class="products" id="productGrid"></div>
+    </div>
+
+    <aside class="cart" id="cartPanel">
+      <div class="cart-head">
+        <strong id="cartTitle">บิลปัจจุบัน</strong>
+        <div class="row-actions">
+          <button class="btn-ghost btn-sm" id="holdBtn">พักบิล</button>
+          <button class="btn-danger btn-sm" id="clearCartBtn">ล้าง</button>
+        </div>
+      </div>
+      <div class="cart-items" id="cartItems"><div class="muted" style="text-align:center;margin-top:40px">ยังไม่มีสินค้าในตะกร้า</div></div>
+      <div class="cart-foot">
+        <div class="grid-2" style="margin-bottom:6px">
+          <div>
+            <label class="muted">ส่วนลดท้ายบิล</label>
+            <input id="billDiscount" type="number" min="0" value="0">
+          </div>
+          <div>
+            <label class="muted">ประเภทส่วนลด</label>
+            <select id="billDiscountType">
+              <option value="amt">จำนวนเงิน</option>
+              <option value="pct">เปอร์เซ็นต์ (%)</option>
+            </select>
+          </div>
+        </div>
+        <div class="sum-line"><span>รวมย่อย</span><span id="subTotal">0</span></div>
+        <div class="sum-line"><span>ส่วนลด</span><span id="discTotal">0</span></div>
+        <div class="sum-line" id="taxLine"><span>ภาษี</span><span id="taxTotal">0</span></div>
+        <div class="sum-total"><span>สุทธิ</span><span id="grandTotal">0</span></div>
+        <button class="btn-primary" id="checkoutBtn" style="width:100%;padding:12px;font-size:15px">รับชำระเงิน</button>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 2. Open Tickets -->
+<section class="view" id="view-booth"><div class="container">
+<div class="card"><h3>เบิกของไปบูธ (ไม่ออกบิล)</h3>
+<input id="boothCode" placeholder="ยิงบาร์โค้ด หรือพิมพ์ SKU / ชื่อสินค้า" list="boothList"><datalist id="boothList"></datalist>
+<button type="button" class="btn-soft" id="boothScanBtn">📷 สแกนด้วยกล้อง</button>
+<label for="boothName">ชื่อสินค้า</label>
+<input id="boothName" readonly placeholder="สแกนแล้วชื่อจะขึ้น">
+<label for="boothMain">จำนวนในคลัง</label>
+<input id="boothMain" readonly>
+<label for="boothQty">จำนวนเบิกไปบูธ</label>
+<input id="boothQty" type="number" min="1" value="1">
+<button type="button" class="btn-primary" id="boothLoad">เบิกเข้าบูธ</button>
+<div id="boothLoaded"></div></div>
+<div class="card"><h3>จบงาน</h3><div id="boothShift"></div>
+<button type="button" class="btn-soft" id="boothClose">ปิดกะบูธ</button>
+<button type="button" class="btn-soft" id="boothReturn">คืนสินค้าเข้าร้าน</button></div>
+</div></section>
+<section class="view" id="view-boothbills"><div class="container">
+<div class="card"><h3>บิลบูธ</h3><div id="boothBillSum"></div><div id="boothBills"></div></div>
+</div></section>
+<section class="view" id="view-tickets">
+  <div class="container">
+    <div class="card">
+      <div class="card-head"><h2>บิลค้าง / พักบิล (Open Tickets)</h2></div>
+      <div id="ticketList" class="grid-3"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Items -->
+<section class="view" id="view-items">
+  <div class="container">
+    <div class="card">
+      <div class="card-head">
+        <h2>จัดการสินค้า (Items)</h2>
+        <div class="row-actions">
+          <button class="btn-soft btn-sm" id="exportCsvBtn">ส่งออก CSV</button>
+          <button class="btn-primary btn-sm" id="addItemBtn">+ เพิ่มสินค้า</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>สินค้า</th><th>หมวดหมู่</th><th>บาร์โค้ด/SKU</th><th>ต้นทุน</th><th>ราคาขาย</th><th>คงเหลือ</th><th>จัดการ</th></tr></thead>
+          <tbody id="itemTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Inventory / PO -->
+<section class="view" id="view-inventory">
+  <div class="container">
+    <div class="grid-3">
+      <div class="stat"><small>จำนวนรายการสินค้า</small><strong id="invCount">0</strong></div>
+      <div class="stat warn"><small>สินค้าใกล้หมด (รายการ)</small><strong id="invLow">0</strong></div>
+      <div class="stat ok"><small>มูลค่าสต็อก (ทุน)</small><strong id="invValue">0</strong></div>
+    </div>
+    <div class="card">
+      <h2>สินค้าแยกตามหมวดหมู่</h2>
+      <div class="field"><label>เลือกหมวดหมู่</label><select id="invCatSelect"></select></div>
+      <div id="invCats"></div>
+    </div>
+    <div class="card">
+      <h2>สินค้าที่ต้องเติม</h2>
+      <p class="muted">ใกล้หมด = คงเหลือไม่เกินจำนวน "เตือนต่ำสุด" ของสินค้านั้น</p>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>สินค้า</th><th>คงเหลือ</th><th>เตือนต่ำสุด</th></tr></thead>
+        <tbody id="invLowTable"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>ปรับปรุงสต็อก &amp; ใบสั่งซื้อ (Purchase Orders)</h2>
+        <div class="row-actions">
+          <button class="btn-amber btn-sm" id="newPoBtn">+ สร้างใบสั่งซื้อ (PO)</button>
+          <button class="btn-soft btn-sm" id="stockAdjBtn">ปรับปรุงสต็อก</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>เวลา</th><th>รายการ</th><th>ประเภท</th><th>จำนวน</th><th>หมายเหตุ</th></tr></thead>
+          <tbody id="invLogTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Customers -->
+<section class="view" id="view-customers">
+  <div class="container">
+    <div class="card">
+      <div class="card-head">
+        <h2>ลูกค้า &amp; ระบบสะสมแต้ม (CRM &amp; Loyalty)</h2>
+        <button class="btn-primary btn-sm" id="addCustBtn">+ เพิ่มลูกค้า</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>ไอดี</th><th>ชื่อ</th><th>เบอร์โทร</th><th>ยอดซื้อสะสม</th><th>แต้มคงเหลือ</th><th>จัดการ</th></tr></thead>
+          <tbody id="custTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Receipts & Refunds -->
+<section class="view" id="view-receipts">
+  <div class="container">
+    <div class="card">
+      <div class="card-head"><h2>ประวัติบิลขาย &amp; การคืนเงิน</h2></div>
+      <div class="field"><label>ช่วงเวลา</label><select id="rcPeriod"><option value="day">รายวัน</option><option value="month" selected>รายเดือน</option><option value="year">รายปี</option><option value="all">ทั้งหมด</option><option value="custom">กำหนดเอง</option></select></div>
+      <div class="field" id="rcDayBox"><label>เลือกวันที่</label><input type="date" id="rcDay"></div>
+      <div class="field" id="rcMonthBox"><label>เลือกเดือน</label><input type="month" id="rcMonth"></div>
+      <div class="field" id="rcYearBox"><label>เลือกปี</label><select id="rcYear"></select></div>
+      <div class="grid-2" id="rcCustom"><div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="rcFrom"></div><div class="field"><label>ถึงวันที่</label><input type="date" id="rcTo"></div></div>
+      <div class="muted" id="rcInfo"></div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>เลขบิล</th><th>เวลา</th><th>ลูกค้า</th><th>ชำระโดย</th><th>ยอดสุทธิ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+          <tbody id="receiptTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Reports -->
+<section class="view" id="view-reports">
+<div class="field" id="reportSourceBox"><label>ดูสรุปยอดของ</label><select id="reportSource"><option value="shop">หน้าร้าน</option><option value="booth">บูธ</option></select></div>
+  <div class="container">
+    <div class="card">
+      <div class="field"><label>ช่วงเวลา</label><select id="rpPeriod"><option value="day">รายวัน</option><option value="month" selected>รายเดือน</option><option value="year">รายปี</option><option value="all">ทั้งหมด</option><option value="custom">กำหนดเอง</option></select></div>
+      <div class="field hidden" id="rpDateBox"><label id="rpDateLabel">เลือกวันที่</label><input type="date" id="rpDate"></div>
+      <div class="field hidden" id="rpMonthBox"><label>เลือกเดือน</label><input type="month" id="rpMonth"></div>
+      <div class="field hidden" id="rpYearBox"><label>เลือกปี</label><select id="rpYear"></select></div>
+      <div class="grid-2 hidden" id="rpCustom"><div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="rpFrom"></div><div class="field"><label>ถึงวันที่</label><input type="date" id="rpTo"></div></div>
+      <div class="muted" id="rpRangeText"></div>
+    </div>
+    <div class="row-actions" style="margin-bottom:10px">
+      <button class="btn-soft" id="rpCsvBtn">ดาวน์โหลด CSV (Excel)</button>
+      <button class="btn-primary" id="rpPrintBtn">พิมพ์ / บันทึก PDF</button>
+    </div>
+    <div class="grid-4">
+      <div class="stat ok"><small>ยอดขายสุทธิ</small><strong id="rpSales">0</strong></div>
+      <div class="stat"><small>กำไรขั้นต้น</small><strong id="rpProfit">0</strong></div>
+      <div class="stat"><small>จำนวนบิล</small><strong id="rpBills">0</strong></div>
+      <div class="stat"><small>ยอดเฉลี่ย/บิล</small><strong id="rpAvg">0</strong></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>สรุปยอดตามเวลา</h2>
+      </div>
+      <div style="overflow-x:auto"><table id="rpTimeTable"><thead><tr><th>ช่วง</th><th>จำนวนบิล</th><th>ยอดขาย</th><th>กำไร</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>ยอดขายตามช่องทางชำระเงิน</h2>
+        <table id="rpPayTable"><thead><tr><th>ช่องทาง</th><th>จำนวนบิล</th><th>ยอดรวม</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="card">
+        <h2>สินค้าขายดี</h2>
+        <div class="field"><select id="rpTopSort" aria-label="เรียงสินค้าขายดี"><option value="desc">จำนวนขาย: มากไปน้อย</option><option value="asc">จำนวนขาย: น้อยไปมาก</option></select></div>
+        <table id="rpTopTable"><thead><tr><th>สินค้า</th><th>จำนวน</th><th>ยอดขาย</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>สรุปต้นทุน ราคาขาย และกำไรรายสินค้า</h2>
+        <select id="rpSaleTypeFilter" style="max-width:190px" aria-label="กรองประเภทการขาย">
+          <option value="ALL">ทั้งหมด (ปลีก/ส่ง)</option>
+          <option value="ขายปลีก">ขายปลีก</option>
+          <option value="ขายส่ง">ขายส่ง</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto">
+        <table id="rpItemProfitTable">
+          <thead>
+            <tr>
+              <th>ชื่อสินค้า</th>
+              <th>ประเภท</th>
+              <th>จำนวน</th>
+              <th>ต้นทุน/ชิ้น</th><th>ขายจริง/ชิ้น</th><th>กำไร/ชิ้น</th><th>ต้นทุนรวม</th><th>ยอดขายรวม</th><th>กำไรรวม</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Settings / Employees / Printer -->
+<section class="view" id="view-settings">
+  <div class="container">
+    <div class="grid-2">
+      <div class="card">
+        <h2>ตั้งค่าร้านและสกุลเงิน</h2>
+        <div class="grid-2"><div class="field"><label>ชื่อร้าน</label><input id="setStoreName"></div><div class="field"><label>เบอร์โทรร้าน</label><input id="setStorePhone" placeholder="เช่น 020 5555 0000"></div></div>
+        <div class="grid-2">
+          <div class="field"><label>สกุลเงินหลัก</label><input id="setCurrency" placeholder="LAK"></div>
+          <div class="field"><label>ภาษี (%)</label><input id="setTax" type="number" min="0" max="30"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>เรท 1 THB = ? LAK</label><input id="setThbRate" type="number" min="1"></div>
+          <div class="field"><label>เรท 1 USD = ? LAK</label><input id="setUsdRate" type="number" min="1"></div>
+        </div>
+        <div class="field"><label>แต้มสะสม: ซื้อเท่าไหร่ได้ 1 แต้ม</label><input id="setPointRate" type="number" min="1"></div>
+        <button class="btn-primary" id="saveSettingsBtn">บันทึกการตั้งค่า</button>
+      </div>
+
+      <div class="card">
+        <h2>ใบเสร็จ</h2>
+        <p class="muted">ต่อเครื่องพิมพ์ตรงจากเว็บ เลือกเครื่องครั้งแรกครั้งเดียว</p>
+        <div class="grid-2">
+          <div class="field"><label>ขนาดกระดาษ</label><select id="setPaper"><option value="58">58 mm (384px)</option><option value="80">80 mm (576px)</option></select></div>
+          <div class="field"><label>ภาษาใบเสร็จ</label><select id="setLang"><option value="th">ไทย</option><option value="lo">ລາວ</option></select></div>
+        </div>
+        <div class="grid-2">
+<div class="field"><label>ความเข้ม</label><select id="setDark"><option value="120">อ่อน</option><option value="160">ปกติ</option><option value="200">เข้ม</option></select></div>
+<div class="field"><label>ขนาดตัวอักษร</label><select id="setFont"><option value="0.85">เล็ก</option><option value="1">ปกติ</option><option value="1.25">ใหญ่</option></select></div>
+</div>
+<div class="field"><label>หลังบันทึกบิล</label><select id="setAutoPrint"><option value="print">ปริ้นใบเสร็จทันที</option><option value="drawer-print">เปิดลิ้นชักก่อน แล้วปริ้น</option><option value="print-drawer">ปริ้นก่อน แล้วเปิดลิ้นชัก</option><option value="drawer">เปิดลิ้นชักอย่างเดียว</option><option value="none">บันทึกอย่างเดียว</option></select></div>
+<div class="field adv-print hidden"><label>วิธีพิมพ์</label><select id="setPrintMode"><option value="escpos">แอป ESC POS Print Service (พิมพ์ตรง)</option><option value="serial">เชื่อมต่อตรงจากเว็บ (Bluetooth)</option><option value="ble">ต่อ BLE จากเบราว์เซอร์</option><option value="rawbt">ผ่านแอป RawBT (Android)</option></select></div>
+        <div class="row-actions" style="margin-bottom:10px">
+          <button type="button" class="btn-primary" id="connectSerialBtn">เลือกเครื่องพิมพ์</button>
+<button type="button" class="btn-soft" id="retrySerialBtn">เชื่อมต่อใหม่</button>
+<button type="button" class="btn-soft" id="openDrawerBtn">เปิดลิ้นชัก</button>
+<button class="btn-primary adv-print hidden" id="connectBtBtn">เชื่อมต่อ Bluetooth</button>
+          <button class="btn-soft" id="testPrintBtn">ทดสอบพิมพ์</button>
+          <button class="btn-ghost adv-print hidden" id="previewCanvasBtn">ดูภาพใบเสร็จ</button>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" id="advPrintBtn">แสดงตัวเลือกพิมพ์อื่น</button>
+        <div class="muted adv-print hidden" id="btStatus">ยังไม่ได้เชื่อมต่อเครื่องพิมพ์</div>
+      </div>
+    </div>
+
+    <div class="card" id="empCard">
+      <div class="card-head">
+        <h2>พนักงานและรหัส PIN</h2>
+        <button class="btn-soft btn-sm" id="addEmpBtn">+ เพิ่มพนักงาน</button>
+      </div>
+      <table>
+        <thead><tr><th>ชื่อ</th><th>ตำแหน่ง/สิทธิ์</th><th>PIN</th><th>จัดการ</th></tr></thead>
+        <tbody id="empTable"></tbody>
+      </table>
+    </div>
+
+    <div class="card" id="dataCard">
+      <div class="card-head"><h2>สำรองข้อมูล / นำเข้า JSON / รีเซ็ต</h2></div>
+      <div class="row-actions">
+        <button class="btn-soft" id="backupBtn">ดาวน์โหลด JSON</button>
+        <button class="btn-amber" id="importJsonBtn">นำเข้า JSON (Import)</button>
+        <input type="file" id="importFileInput" accept="application/json,.json" class="hidden">
+        <button class="btn-danger" id="resetAllBtn">รีเซ็ตข้อมูลตัวอย่าง</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-barcode">
+  <div class="container"><div class="card">
+    <h2>ออกบาร์โค้ด</h2>
+    <p class="muted">ตั้งขนาดป้าย ใส่จำนวนดวงของสินค้า แล้วกดพิมพ์</p>
+    <div class="field"><label>กระดาษ</label><select id="lbType"><option value="gap">สติกเกอร์ม้วน (มีช่องว่าง)</option><option value="cont">ม้วนต่อเนื่อง</option><option value="a4">แผ่น A4</option></select></div>
+    <div class="grid-2"><div class="field"><label>กว้าง (mm)</label><input type="number" step="0.5" id="lbW"></div><div class="field"><label>สูง (mm)</label><input type="number" step="0.5" id="lbH"></div><div class="field"><label>ช่องว่างระหว่างดวง (mm)</label><input type="number" step="0.5" id="lbGap"></div><div class="field"><label>จำนวนคอลัมน์</label><input type="number" step="0.5" id="lbCols"></div><div class="field"><label>เลื่อนแนวนอน X (mm)</label><input type="number" step="0.5" id="lbX"></div><div class="field"><label>เลื่อนแนวตั้ง Y (mm)</label><input type="number" step="0.5" id="lbY"></div></div>
+    <div class="muted">ตัวอย่างป้าย</div>
+    <div id="lbPreview" style="background:white;border:1px dashed #94a3b8;width:max-content;max-width:100%;overflow:auto;margin-bottom:10px"></div>
+    <div class="row-actions" style="margin-bottom:10px">
+      <button class="btn-soft" id="bcGenBtn">สร้างรหัสให้สินค้าที่ยังไม่มี</button>
+      <button type="button" class="btn-primary" id="bcDirectBtn">พิมพ์บาร์โค้ดด้วยเครื่องที่ต่อตรง</button>
+<button class="btn-primary" id="bcPrintBtn">พิมพ์บาร์โค้ด</button>
+    </div>
+    <div class="field"><input id="bcSearch" placeholder="ค้นหาชื่อ / หมวด / SKU"></div>
+    <div id="bcList"></div>
+  </div></div>
+</section>
+
+<section class="view" id="view-stockreport">
+  <div class="container"><div class="card">
+    <h2>รายงานสต็อก</h2>
+    <div class="field"><label>หมวดหมู่</label><select id="srCat"></select></div>
+    <div class="row-actions" style="margin-bottom:10px">
+      <button class="btn-soft" id="srCsvBtn">ส่งออก Excel (CSV)</button>
+      <button class="btn-primary" id="srPrintBtn">พิมพ์ / บันทึก PDF</button>
+    </div>
+    <p><strong id="srSummary"></strong></p>
+    <div style="overflow-x:auto"><table id="srTable"></table></div>
+  </div></div>
+</section>
+
+<div id="printSheet" class="hidden"></div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"></div></div>
+<div class="cam-bg" id="camBg"><div class="modal" id="camBox"></div></div>
+<div class="modal-bg" id="lockBg" style="z-index:80;background:#0f172a"><div class="modal">
+  <h3>เข้าสู่ระบบ</h3>
+  <div class="field"><label>ผู้ใช้งาน</label><select id="lockUser"></select></div>
+  <div class="field"><label>รหัส PIN</label><input id="lockPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+  <div id="lockError" role="alert" style="color:#b91c1c;font-weight:700;min-height:1.6em"></div>
+  <div class="modal-foot"><button class="btn-primary" id="lockOk">เข้าใช้งาน</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const DB_KEY = 'pos_manager_complete_v1';
+
+const defaultDB = () => ({
+  settings: { storeName: 'BK Store & POS', storePhone: '', currency: 'LAK', tax: 0, thbRate: 650, usdRate: 22000, pointRate: 10000, paper: '58', lang: 'th' },
+  shift: { open: false, openedAt: null, openingCash: 0, cashIn: 0, cashOut: 0 },
+  activeEmp: { name: 'เจ้าของร้าน', role: 'Admin' },
+  employees: [
+    { id: 'e1', name: 'เจ้าของร้าน', role: 'Admin', pin: '1234', active: true },
+    { id: 'e2', name: 'พนักงานขาย 1', role: 'Cashier', pin: '0000', active: true }
+  ],
+  items: [
+    { id: 'i1', name: 'น้ำดื่ม 600ml', cat: 'เครื่องดื่ม', sku: '8850001', cost: 3000, price: 5000, wholesalePrice: 4200, stock: 48, low: 10, color: '#0f766e' },
+    { id: 'i2', name: 'กาแฟกระป๋อง', cat: 'เครื่องดื่ม', sku: '8850002', cost: 8000, price: 12000, wholesalePrice: 10500, stock: 24, low: 8, color: '#b45309' },
+    { id: 'i3', name: 'บะหมี่กึ่งสำเร็จรูป', cat: 'อาหารแห้ง', sku: '8850003', cost: 22000, price: 28000, wholesalePrice: 25500, stock: 15, low: 5, color: '#dc2626' },
+    { id: 'i4', name: 'สบู่ก้อน', cat: 'ของใช้', sku: '8850004', cost: 7000, price: 11000, wholesalePrice: 9500, stock: 6, low: 8, color: '#2563eb' }
+  ],
+  customers: [{ id: 'c1', name: 'ลูกค้าประจำ A', phone: '020 5555 1234', spent: 150000, points: 15 }],
+  tickets: [],
+  receipts: [],
+  invLogs: []
+});
+
+let db = loadDB(), cart = [], currentCat = 'ทั้งหมด', btDevice = null, btChar = null, lastScan = { sku: '', at: 0 };
+
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (!raw) return defaultDB();
+    const p = JSON.parse(raw);
+    const d = defaultDB();
+    return {
+      ...d, ...p,
+      settings: { ...d.settings, ...(p.settings || {}) },
+      shift: { ...d.shift, ...(p.shift || {}) },
+      activeEmp: { ...d.activeEmp, ...(p.activeEmp || {}) }
+    };
+  } catch { return defaultDB(); }
+}
+function saveDB() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { console.warn(e); }
+}
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2500);
+}
+function fmt(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+function money(n) { return `${fmt(n)} ${db.settings.currency}`; }
+function uid(p = 'id') { return p + Date.now() + Math.floor(Math.random() * 999); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function openModal(html) { $('modalBox').innerHTML = html; $('modalBg').classList.add('open'); }
+function closeModal() { $('modalBg').classList.remove('open'); }
+$('modalBg').addEventListener('click', e => { if (e.target === $('modalBg')) closeModal(); });
+
+function flashScanBadge(text) {
+  const b = $('scanStatusBadge');
+  if (!b) return;
+  b.textContent = text;
+  clearTimeout(flashScanBadge._t);
+  flashScanBadge._t = setTimeout(() => { b.textContent = 'READY'; }, 900);
+}
+
+/* Navigation */
+$('mainNav').querySelectorAll('button').forEach(btn => {
+  btn.onclick = () => {
+    $('mainNav').querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    setBoothMode(btn.dataset.view === 'boothsell');
+$('view-' + (boothMode ? 'pos' : btn.dataset.view)).classList.add('active');
+    renderAll();
+  };
+});
+
+/* Keyboard shortcut for scanner/search */
+document.addEventListener('keydown', e => {
+  if ((e.key === '/' || e.key === 'F2') && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    $('scanInput')?.focus();
+  }
+});
+
+/* Mobile cart toggle */
+$('toggleCartBtn').onclick = () => $('cartPanel').classList.toggle('mobile-hidden');
+
+/* Last receipt quick view */
+$('lastReceiptBtn').onclick = () => {
+  const bills = boothMode ? myOpenBills() : db.receipts;
+  if (!bills.length) { toast('ยังไม่มีบิลขาย'); return; }
+  previewReceiptModal(bills[0]);
+};
+
+/* Login และสิทธิ์พนักงาน */
+const PERMS = { boothbills: 'บิลบูธ', boothsell: 'ขายหน้าบูธ', booth: 'เบิกของเข้าบูธ/จบงาน', pos: 'ขายหน้าร้าน', tickets: 'บิลพัก', items: 'สินค้า', barcode: 'บาร์โค้ด', inventory: 'สต็อก/PO', customers: 'ลูกค้า/แต้ม', receipts: 'บิลขาย', refund: 'คืนเงิน', reports: 'สรุปยอด', stockreport: 'รายงานสต็อก', settings: 'ตั้งค่าร้าน/เครื่องพิมพ์' };
+let loggedIn = false;
+const me = () => db.employees.find(e => e.id === db.activeEmp.id && e.active);
+const permsOf = e => !e ? [] : e.role === 'Admin' ? Object.keys(PERMS) : (e.perms || ['pos', 'tickets', 'receipts']);
+const can = k => permsOf(me()).includes(k);
+const isAdmin = () => me()?.role === 'Admin';
+function showLock() {
+  loggedIn = false; closeModal(); stopCameraScan();
+  $('lockUser').innerHTML = db.employees.filter(e => e.active).map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  $('lockPin').value = '';
+  $('lockError').textContent = '';
+  $('lockPin').oninput = $('lockUser').onchange = () => $('lockError').textContent = '';
+  $('lockBg').classList.add('open');
+  document.querySelectorAll('body > header, body > .view, body > main').forEach(el => el.inert = true);
+}
+function doLogin() {
+  const emp = db.employees.find(e => e.id === $('lockUser').value && e.active);
+  if (!emp || emp.pin !== $('lockPin').value.trim()) { $('lockError').textContent = $('lockPin').value.trim() ? 'PIN ไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'กรุณาใส่ PIN'; $('lockPin').value = ''; $('lockPin').focus(); return; }
+  loggedIn = true; cart = []; boothStash = []; storeStash = [];
+  db.activeEmp = { id: emp.id, name: emp.name, role: emp.role };
+  $('lockBg').classList.remove('open');
+  document.querySelectorAll('[inert]').forEach(el => el.inert = false);
+  saveDB(); renderAll(); toast(`เข้าสู่ระบบ: ${emp.name}`);
+}
+function applyPerms() {
+  if (!loggedIn) return;
+  if (!me()) { showLock(); return; }
+  const btns = [...document.querySelectorAll('[data-view]')];
+  btns.forEach(x => x.classList.toggle('hidden', !can(x.dataset.view)));
+  const active = btns.find(x => x.classList.contains('active'));
+  if (!active || !can(active.dataset.view)) btns.find(x => can(x.dataset.view))?.click();
+  if (!can('refund')) document.querySelectorAll('[data-rf]').forEach(x => x.remove());
+  $('empCard').classList.toggle('hidden', !isAdmin());
+  $('dataCard').classList.toggle('hidden', !isAdmin());
+}
+$('switchEmpBtn').onclick = showLock;
+$('lockOk').onclick = doLogin;
+$('lockPin').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+
+/* Shift */
+function triggerShiftModal() {
+  if (!db.shift.open) {
+    openModal(`
+      <h3>เปิดกะการทำงาน</h3>
+      <div class="field"><label>เงินทอนเริ่มต้นลิ้นชัก (${esc(db.settings.currency)})</label><input id="mCash" type="number" value="0"></div>
+      <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="mDoOpen">เปิดกะ</button></div>`);
+    $('mDoOpen').onclick = () => {
+      db.shift = { open: true, openedAt: new Date().toISOString(), openingCash: +$('mCash').value || 0, cashIn: 0, cashOut: 0 };
+      saveDB(); closeModal(); renderAll(); toast('เปิดกะแล้ว');
+    };
+  } else {
+    const cashSales = db.receipts.filter(r => r.status === 'PAID' && r.payCurrency === 'LAK' && r.time >= db.shift.openedAt).reduce((s, r) => s + r.total, 0);
+    const expected = db.shift.openingCash + cashSales + db.shift.cashIn - db.shift.cashOut;
+    openModal(`
+      <h3>สรุปและปิดกะ</h3>
+      <div class="stat"><small>เงินสดเริ่มต้น</small><strong>${money(db.shift.openingCash)}</strong></div>
+      <div class="stat ok" style="margin-top:8px"><small>ยอดขายในกะ</small><strong>${money(cashSales)}</strong></div>
+      <div class="stat" style="margin-top:8px"><small>เงินสดที่ควรมี</small><strong>${money(expected)}</strong></div>
+      <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">กลับ</button><button class="btn-danger" id="mDoClose">ปิดกะ</button></div>`);
+    $('mDoClose').onclick = () => { db.shift = { open: false, openedAt: null, openingCash: 0, cashIn: 0, cashOut: 0 }; saveDB(); closeModal(); renderAll(); toast('ปิดกะแล้ว'); };
+  }
+}
+$('shiftBtn').onclick = triggerShiftModal;
+$('bannerOpenShiftBtn').onclick = triggerShiftModal;
+
+function unitPriceForMode(item, mode) {
+  return mode === 'ขายส่ง' ? (item.wholesalePrice ?? item.price) : item.price;
+}
+
+/* POS */
+function renderPOS() {
+  const mode = $('posSaleMode').value || 'ขายปลีก';
+  const isWs = mode === 'ขายส่ง';
+  const cats = ['ทั้งหมด', ...new Set(db.items.map(i => i.cat))];
+  $('catBar').innerHTML = cats.map(c => `<button class="cat-btn ${c === currentCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+  $('catBar').querySelectorAll('button').forEach(b => b.onclick = () => { currentCat = b.dataset.cat; renderPOS(); });
+
+  const q = $('scanInput').value.trim().toLowerCase();
+  const list = db.items.filter(i => (!boothMode || stockOf(i) > 0) && (currentCat === 'ทั้งหมด' || i.cat === currentCat) && (!q || i.name.toLowerCase().includes(q) || (i.sku || '').toLowerCase().includes(q)));
+  $('productGrid').innerHTML = list.map(i => `
+    <div class="p-card ${stockOf(i) <= 0 ? 'out' : !boothMode && i.stock <= i.low ? 'low' : ''}" data-add="${esc(i.id)}">
+      <div class="p-swatch" style="background:${esc(i.color || '#0f766e')}"></div>
+      <strong>${esc(i.name)}</strong>
+      <div class="p-meta">${esc(i.cat)} · เหลือ ${stockOf(i)}</div>
+      <div class="p-price-row">
+        <span class="p-price">${fmt(unitPriceForMode(i, mode))}</span>
+        <span class="p-mode ${isWs ? 'ws' : ''}">${isWs ? 'ส่ง' : 'ปลีก'}</span>
+      </div>
+    </div>`).join('') || '<div class="muted">ไม่พบสินค้า</div>';
+  $('productGrid').querySelectorAll('[data-add]').forEach(el => el.onclick = () => addToCart(el.dataset.add));
+
+  const cs = $('customerSelect'), cur = cs.value;
+  cs.innerHTML = `<option value="">ลูกค้าทั่วไป</option>` + db.customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${c.points} แต้ม)</option>`).join('');
+  cs.value = cur;
+  renderCart();
+}
+
+$('posSaleMode').addEventListener('change', () => {
+  const mode = $('posSaleMode').value;
+  cart = cart.map(c => {
+    const it = db.items.find(x => x.id === c.id);
+    return it ? { ...c, price: unitPriceForMode(it, mode), saleType: mode } : c;
+  });
+  renderPOS();
+});
+
+$('scanInput').addEventListener('input', renderPOS);
+$('scanInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const q = $('scanInput').value.trim().toLowerCase();
+    if (!q) return;
+    const now = Date.now();
+    if (lastScan.sku === q && now - lastScan.at < 500) {
+      $('scanInput').value = '';
+      flashScanBadge('DUP');
+      return;
+    }
+    lastScan = { sku: q, at: now };
+    const hit = db.items.find(i => (i.sku || '').toLowerCase() === q);
+    if (hit) {
+      addToCart(hit.id);
+      $('scanInput').value = '';
+      flashScanBadge('ADDED');
+      renderPOS();
+      toast(`สแกนเพิ่ม: ${hit.name}`);
+    } else {
+      flashScanBadge('NOT FOUND');
+      const scannedSku = $('scanInput').value.trim();
+      $('scanInput').value = '';
+      if ($('camBg').classList.contains('open')) stopCameraScan();
+      setTimeout(() => $('qaName')?.focus(), 150);
+      openModal(`<h3>ไม่พบ SKU: ${esc(scannedSku)}</h3><p class="muted">เพิ่มเป็นสินค้าด่วนในบิลนี้เลยไหม?</p><div class="field"><label>ชื่อ</label><input id="qaName"></div><div class="field"><label>ราคา</label><input id="qaPrice" type="number" value="0"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ปิด</button><button class="btn-primary" id="qaOk">เพิ่ม</button></div>`);
+      $('qaOk').onclick = () => { cart.push({ id: 'quick', sku: scannedSku, name: $('qaName').value.trim() || ('สินค้า ' + scannedSku), price: +$('qaPrice').value || 0, cost: 0, qty: 1, saleType: $('posSaleMode').value }); closeModal(); renderCart(); };
+    }
+  }
+});
+
+function addToCart(id) {
+  const item = db.items.find(i => i.id === id);
+  if (!item) return;
+  const mode = $('posSaleMode').value || 'ขายปลีก';
+  const price = unitPriceForMode(item, mode);
+  const ex = cart.find(c => c.id === id);
+  const nextQty = (ex ? ex.qty : 0) + 1;
+  if (stockOf(item) <= 0) { toast('สินค้าหมดสต็อก'); return; }
+  if (nextQty > stockOf(item)) { toast(`สต็อกมีเพียง ${stockOf(item)}`); return; }
+  if (ex) { ex.qty = nextQty; ex.price = price; ex.saleType = mode; }
+  else cart.push({ id: item.id, name: item.name, price, cost: item.cost, qty: 1, saleType: mode });
+  renderCart();
+}
+
+function calcCart() {
+  const sub = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const dVal = Math.max(0, +$('billDiscount').value || 0);
+  const dType = $('billDiscountType').value;
+  const disc = dType === 'pct' ? sub * (Math.min(100, dVal) / 100) : Math.min(sub, dVal);
+  const after = Math.max(0, sub - disc);
+  const tax = after * (Math.max(0, db.settings.tax) / 100);
+  const total = Math.round(after + tax);
+  return { sub, disc, tax, total };
+}
+
+function renderCart() {
+  const count = cart.reduce((s, c) => s + c.qty, 0);
+  $('cartBadge').textContent = count;
+  if (!cart.length) {
+    $('cartItems').innerHTML = '<div class="muted" style="text-align:center;margin-top:40px">ยังไม่มีสินค้าในตะกร้า</div>';
+  } else {
+    $('cartItems').innerHTML = cart.map((c, idx) => `
+      <div class="c-item">
+        <div class="c-row"><strong>${esc(c.name)}</strong><span>${fmt(c.price * c.qty)}</span></div>
+        <div class="c-row" style="margin-top:5px">
+          <span class="muted">${fmt(c.price)} / หน่วย</span>
+          <div class="c-qty">
+            <button data-q="-1" data-i="${idx}">-</button>
+            <span style="min-width:20px;text-align:center;font-weight:700">${c.qty}</span>
+            <button data-q="1" data-i="${idx}">+</button>
+            <button class="btn-danger" data-rm="${idx}">×</button>
+          </div>
+        </div>
+      </div>`).join('');
+    $('cartItems').querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i, d = +b.dataset.q;
+      const item = db.items.find(x => x.id === cart[i].id);
+      if (d > 0 && item && cart[i].qty + 1 > stockOf(item)) { toast(`สต็อกมีเพียง ${stockOf(item)}`); return; }
+      cart[i].qty += d; if (cart[i].qty <= 0) cart.splice(i, 1); renderCart();
+    });
+    $('cartItems').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.rm, 1); renderCart(); });
+  }
+  const { sub, disc, tax, total } = calcCart();
+  $('subTotal').textContent = fmt(sub); $('discTotal').textContent = fmt(disc); $('taxTotal').textContent = fmt(tax);
+  $('taxLine').classList.toggle('hidden', !db.settings.tax);
+  $('grandTotal').textContent = money(total);
+  $('stickyMeta').textContent = `ยอดสุทธิ · ${count} รายการ (${$('posSaleMode').value})`;
+  $('stickyGrandTotal').textContent = money(total);
+  const thb = (total / (db.settings.thbRate || 650)).toFixed(2);
+  const usd = (total / (db.settings.usdRate || 22000)).toFixed(2);
+  $('stickyFx').textContent = `≈ ${thb} THB | $${usd} USD`;
+}
+$('billDiscount').addEventListener('input', renderCart);
+$('billDiscountType').addEventListener('change', renderCart);
+$('clearCartBtn').onclick = () => { cart = []; $('billDiscount').value = 0; renderCart(); };
+
+$('holdBtn').onclick = () => {
+  if (!cart.length) { toast('ไม่มีสินค้าให้พักบิล'); return; }
+  openModal(`<h3>พักบิล</h3><div class="field"><label>ชื่อบิล / โต๊ะ</label><input id="tkName"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="tkSave">พักบิล</button></div>`);
+  $('tkSave').onclick = () => {
+    db.tickets.push({ id: uid('tk'), name: $('tkName').value.trim() || 'บิลพัก', time: new Date().toISOString(), items: JSON.parse(JSON.stringify(cart)), custId: $('customerSelect').value });
+    cart = []; $('billDiscount').value = 0; saveDB(); closeModal(); renderAll(); toast('พักบิลแล้ว');
+  };
+};
+$('quickAddBtn').onclick = () => {
+  openModal(`<h3>เพิ่มสินค้าด่วน</h3><div class="field"><label>ชื่อ</label><input id="qaName"></div><div class="field"><label>ราคา</label><input id="qaPrice" type="number" value="0"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="qaOk">เพิ่ม</button></div>`);
+  $('qaOk').onclick = () => { cart.push({ id: 'quick', name: $('qaName').value.trim() || 'สินค้าด่วน', price: +$('qaPrice').value || 0, cost: 0, qty: 1, saleType: $('posSaleMode').value }); closeModal(); renderCart(); };
+};
+
+/* Multi-Currency Checkout with Retail/Wholesale & Quick Cash Buttons */
+function openCheckout() {
+  if (!cart.length) { toast('กรุณาเลือกสินค้าก่อน'); return; }
+  const { sub, disc, tax, total } = calcCart();
+  const rateTHB = db.settings.thbRate || 650, rateUSD = db.settings.usdRate || 22000;
+  const currentMode = $('posSaleMode').value || 'ขายปลีก';
+  openModal(`
+    <h3>รับชำระเงิน (หลายสกุลเงิน)</h3>
+    <div class="stat ok" style="text-align:center;margin-bottom:10px">
+      <small>ยอดสุทธิ</small><strong>${money(total)}</strong>
+      <div class="muted">THB: ${(total / rateTHB).toFixed(2)} · USD: $${(total / rateUSD).toFixed(2)}</div>
+    </div>
+    <div class="field"><label>ประเภทการขาย</label><select id="saleType"><option value="ขายปลีก" ${currentMode === 'ขายปลีก' ? 'selected' : ''}>ขายปลีก</option><option value="ขายส่ง" ${currentMode === 'ขายส่ง' ? 'selected' : ''}>ขายส่ง</option></select></div>
+    <div class="grid-2">
+      <div class="field"><label>ช่องทาง</label><select id="payMethod"><option value="เงินสด">เงินสด</option><option value="โอน/QR">โอน / QR</option><option value="บัตร">บัตร</option></select></div>
+      <div class="field"><label>สกุลเงินที่รับ</label><select id="payCur"><option value="LAK">LAK</option><option value="THB">THB</option><option value="USD">USD</option></select></div>
+    </div>
+    <div class="field"><label>รับเงินมา</label><input id="payRecv" type="number" step="any" value="${total}"></div>
+    <div class="quick-cash" id="quickCashBar"></div>
+    <div class="muted" id="payChange" style="font-weight:700;margin-bottom:6px">เงินทอน: 0 LAK</div>
+    <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="payConfirm">ยืนยันการขาย</button></div>`);
+
+  const calcChange = () => {
+    const cur = $('payCur').value, recv = +$('payRecv').value || 0;
+    const recvLAK = cur === 'THB' ? recv * rateTHB : cur === 'USD' ? recv * rateUSD : recv;
+    const chLAK = Math.max(0, recvLAK - total);
+    $('payChange').textContent = `เงินทอน: ${fmt(chLAK)} LAK (≈ ${(chLAK / rateTHB).toFixed(2)} THB)`;
+  };
+  const renderQuickCash = () => {
+    const cur = $('payCur').value;
+    const bar = $('quickCashBar');
+    if (cur === 'THB') {
+      const exact = (total / rateTHB).toFixed(2);
+      bar.innerHTML = `<button type="button" data-v="${exact}">พอดี (${exact})</button>` +
+        [100, 500, 1000].map(v => `<button type="button" data-v="${v}">${v} ฿</button>`).join('');
+    } else if (cur === 'USD') {
+      const exact = (total / rateUSD).toFixed(2);
+      bar.innerHTML = `<button type="button" data-v="${exact}">พอดี ($${exact})</button>` +
+        [5, 10, 20, 50, 100].map(v => `<button type="button" data-v="${v}">$${v}</button>`).join('');
+    } else {
+      bar.innerHTML = `<button type="button" data-v="${total}">พอดี</button>` +
+        [10000, 50000, 100000].map(v => `<button type="button" data-add="${v}">+${fmt(v)}</button>`).join('');
+    }
+    bar.querySelectorAll('button').forEach(btn => {
+      btn.onclick = () => {
+        if (btn.dataset.add) $('payRecv').value = (+$('payRecv').value || 0) + Number(btn.dataset.add);
+        else $('payRecv').value = btn.dataset.v;
+        calcChange();
+      };
+    });
+  };
+  $('payCur').onchange = () => {
+    const cur = $('payCur').value;
+    $('payRecv').value = cur === 'THB' ? (total / rateTHB).toFixed(2) : cur === 'USD' ? (total / rateUSD).toFixed(2) : total;
+    renderQuickCash();
+    calcChange();
+  };
+  $('payRecv').oninput = calcChange;
+  renderQuickCash();
+  calcChange();
+
+  $('payConfirm').onclick = async () => {
+    const saleType = $('saleType').value;
+    const cur = $('payCur').value, recv = +$('payRecv').value || 0;
+    const recvLAK = cur === 'THB' ? recv * rateTHB : cur === 'USD' ? recv * rateUSD : recv;
+    const cust = db.customers.find(c => c.id === $('customerSelect').value);
+    const itemsWithMode = cart.map(c => {
+      const it = db.items.find(x => x.id === c.id);
+      const price = it ? unitPriceForMode(it, saleType) : c.price;
+      return { ...c, price, saleType };
+    });
+    const profit = itemsWithMode.reduce((s, c) => s + (c.price - c.cost) * c.qty, 0) - disc;
+    if (boothMode && itemsWithMode.some(c => c.qty > (boothData().stock[c.id] || 0))) { toast('สต๊อกบูธไม่พอ'); return; }
+    itemsWithMode.forEach(c => { if (boothMode) { boothData().stock[c.id] -= c.qty; return; } const it = db.items.find(x => x.id === c.id); if (it) it.stock = Math.max(0, it.stock - c.qty); });
+    if (cust) { cust.spent += total; cust.points += Math.floor(total / (db.settings.pointRate || 10000)); }
+    const r = {
+      id: 'B' + String(Date.now()).slice(-6), time: new Date().toISOString(),
+      saleType,
+      items: itemsWithMode, sub, disc, tax, total, profit,
+      payMethod: $('payMethod').value, payCurrency: cur, recv, changeLAK: Math.max(0, recvLAK - total),
+      custName: cust ? cust.name : 'ลูกค้าทั่วไป', cashier: db.activeEmp.name, status: 'PAID'
+    };
+    if (boothMode) {
+      const bo = boothData();
+      bo.seq = (bo.seq || 0) + 1;
+      Object.assign(r, { id: 'BT-' + String(bo.seq).padStart(6, '0'), booth: true, custId: $('customerSelect').value, saleType: 'บูธ · ' + r.saleType, cashierId: db.activeEmp.id });
+      bo.bills.unshift(r);
+    } else db.receipts.unshift(r);
+    cart = []; $('billDiscount').value = 0;
+    saveDB(); closeModal(); renderAll(); toast(`ขายสำเร็จ ${r.id} (${saleType})`);
+    if (printMode() === 'serial') afterSale(r);
+  };
+}
+$('checkoutBtn').onclick = openCheckout;
+$('stickyCheckoutBtn').onclick = openCheckout;
+
+/* Tickets, Items, Inventory, Customers, Receipts, Reports */
+function renderTickets() {
+  $('ticketCount').textContent = db.tickets.length;
+  $('ticketList').innerHTML = db.tickets.map((t, i) => `<div class="stat"><div>${esc(t.name)}</div><small>พักเมื่อ ${new Date(t.time).toLocaleString()}</small><small style="display:block">ลูกค้า: ${esc(db.customers.find(c => c.id === t.custId)?.name || 'ทั่วไป')}</small><div style="margin:8px 0">${t.items.map(c => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>${esc(c.name)} x${c.qty}</span><span>${money(c.price * c.qty)}</span></div>`).join('')}</div><strong style="font-size:18px">รวม ${money(t.items.reduce((sum, c) => sum + c.price * c.qty, 0))}</strong><div class="row-actions" style="margin-top:8px"><button class="btn-primary btn-sm" data-open="${i}">ดึงกลับ</button><button class="btn-danger btn-sm" data-del="${i}">ลบ</button></div></div>`).join('') || '<div class="muted">ไม่มีบิลพัก</div>';
+  $('ticketList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const t = db.tickets.splice(+b.dataset.open, 1)[0]; cart = t.items; $('customerSelect').value = t.custId || ''; saveDB(); document.querySelector('[data-view="pos"]').click(); toast('ดึงบิลแล้ว'); });
+  $('ticketList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { db.tickets.splice(+b.dataset.del, 1); saveDB(); renderTickets(); });
+}
+function renderItems() {
+  $('itemTable').innerHTML = db.items.map((it, i) => `<tr><td><strong>${esc(it.name)}</strong></td><td>${esc(it.cat)}</td><td>${esc(it.sku || '-')}</td><td>${fmt(it.cost)}</td><td>${fmt(it.price)} <span class="muted">/ ส่ง ${fmt(it.wholesalePrice ?? it.price)}</span></td><td><span class="badge ${it.stock <= it.low ? 'b-warn' : 'b-ok'}">${it.stock}</span></td><td class="row-actions"><button class="btn-soft btn-sm" data-edit="${i}">แก้ไข</button><button class="btn-danger btn-sm" data-del="${i}">ลบ</button></td></tr>`).join('');
+  $('itemTable').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openItemModal(db.items[+b.dataset.edit]));
+  $('itemTable').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const it = db.items[+b.dataset.del];
+    openModal(`<h3>ลบสินค้า</h3><p>ลบ <strong>${esc(it.name)}</strong> ?</p><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-danger" id="itDel">ลบ</button></div>`);
+    $('itDel').onclick = () => { db.items = db.items.filter(x => x.id !== it.id); saveDB(); closeModal(); renderAll(); toast('ลบแล้ว'); };
+  });
+}
+$('addItemBtn').onclick = () => openItemModal(null);
+function openItemModal(item) {
+  openModal(`<h3>${item ? 'แก้ไขสินค้า' : 'เพิ่มสินค้า'}</h3>
+    <div class="field"><label>ชื่อ</label><input id="itName" value="${esc(item?.name || '')}"></div>
+    <div class="grid-2"><div class="field"><label>หมวด</label><input id="itCat" value="${esc(item?.cat || 'ทั่วไป')}"></div><div class="field"><label>SKU</label><div style="display:flex;gap:6px"><input id="itSku" value="${esc(item?.sku || '')}"><button type="button" class="btn-ghost btn-sm" id="itSkuScanBtn" title="สแกน SKU ด้วยกล้อง" style="flex-shrink:0">📷</button></div><div class="muted hidden" id="itSkuWarn" style="color:var(--err);font-weight:700;margin-top:4px"></div></div></div>
+    <div class="grid-3"><div class="field"><label>ต้นทุน</label><input id="itCost" type="number" value="${item?.cost || 0}"></div><div class="field"><label>ราคาปลีก</label><input id="itPrice" type="number" value="${item?.price || 0}"></div><div class="field"><label>ราคาส่ง</label><input id="itWhole" type="number" value="${item?.wholesalePrice ?? item?.price ?? 0}"></div></div>
+    <div class="grid-2"><div class="field"><label>สต็อก</label><input id="itStock" type="number" value="${item?.stock || 0}"></div><div class="field"><label>เตือนต่ำสุด</label><input id="itLow" type="number" value="${item?.low || 5}"></div></div>
+    <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="itSave">บันทึก</button></div>`);
+  const checkSkuDup = () => {
+    const val = ($('itSku')?.value || '').trim().toLowerCase();
+    const warn = $('itSkuWarn');
+    if (!warn) return;
+    const dup = val && db.items.some(x => (x.sku || '').toLowerCase() === val && x.id !== item?.id);
+    warn.textContent = dup ? '⚠️ SKU นี้ซ้ำกับสินค้าที่มีอยู่แล้ว' : '';
+    warn.classList.toggle('hidden', !dup);
+  };
+  $('itSku')?.addEventListener('input', checkSkuDup);
+  $('itSkuScanBtn').onclick = () => startCameraScan('itSku');
+  checkSkuDup();
+    $('itCat').insertAdjacentHTML('beforebegin', `<select id="itCatPick" style="margin-bottom:6px"><option value="">-- เลือกหมวดหมู่ หรือพิมพ์ใหม่ด้านล่าง --</option>${allCats().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`);
+    $('itCatPick').value = allCats().includes($('itCat').value) ? $('itCat').value : '';
+    $('itCatPick').onchange = () => { if ($('itCatPick').value) $('itCat').value = $('itCatPick').value; };
+    $('itSku').closest('.field').insertAdjacentHTML('beforeend', '<button type="button" class="btn-soft btn-sm" id="itGenSku" style="margin-top:6px">สร้างรหัสบาร์โค้ดอัตโนมัติ</button>');
+    $('itGenSku').onclick = () => {
+      if ($('itSku').value.trim()) return toast('มีรหัสอยู่แล้ว ลบออกก่อนถ้าต้องการสร้างใหม่');
+      $('itSku').value = newSku(); $('itSku').dispatchEvent(new Event('input'));
+    };
+  $('itSave').onclick = () => {
+    const retail = +$('itPrice').value || 0;
+    const d = { id: item?.id || uid('i'), name: $('itName').value.trim() || 'สินค้า', cat: $('itCat').value.trim() || 'ทั่วไป', sku: $('itSku').value.trim(), cost: +$('itCost').value || 0, price: retail, wholesalePrice: +$('itWhole').value || retail, stock: +$('itStock').value || 0, low: +$('itLow').value || 5, color: item?.color || '#0f766e' };
+    const same = d.sku && db.items.find(x => x.id !== d.id && (x.sku || '').trim().toLowerCase() === d.sku.toLowerCase());
+    if (same) { toast(`SKU ซ้ำกับ: ${same.name}`); return; }
+    if (item) { db.items[db.items.findIndex(x => x.id === item.id)] = d; } else db.items.push(d);
+    saveDB(); closeModal(); renderAll(); toast('บันทึกแล้ว');
+  };
+}
+$('exportCsvBtn').onclick = () => {
+  const rows = [['ID', 'Name', 'Cat', 'SKU', 'Cost', 'RetailPrice', 'WholesalePrice', 'Stock'], ...db.items.map(i => [i.id, i.name, i.cat, i.sku, i.cost, i.price, i.wholesalePrice ?? i.price, i.stock])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'items.csv'; a.click();
+};
+function renderInventory() {
+  $('invCount').textContent = db.items.length;
+  $('invLow').textContent = db.items.filter(i => i.stock <= i.low).length;
+  const groups = {};
+  db.items.forEach(i => (groups[(i.cat || '').trim() || 'ไม่ระบุหมวด'] ||= []).push(i));
+  const pieces = list => list.reduce((n, i) => n + Number(i.stock || 0), 0);
+  const showCat = () => {
+    const cat = $('invCatSelect').value;
+    const list = cat ? groups[cat] || [] : db.items;
+    $('invCats').innerHTML = `<p><strong>${list.length} รายการ · ${pieces(list)} ชิ้น</strong></p>
+      <div style="overflow-x:auto"><table><thead><tr><th>สินค้า</th><th>คงเหลือ</th><th>ปลีก</th><th>ส่ง</th></tr></thead><tbody>${list.map(i => `<tr><td>${esc(i.name)}</td><td>${i.stock}</td><td>${money(i.price)}</td><td>${i.wholesalePrice ? money(i.wholesalePrice) : '-'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">ยังไม่มีสินค้า</td></tr>'}</tbody></table></div>`;
+  };
+  const picked = $('invCatSelect').value;
+  $('invCatSelect').innerHTML = `<option value="">ทั้งหมด (${db.items.length} รายการ)</option>` + [...new Set([...allCats(), ...Object.keys(groups)])].map(c => `<option value="${esc(c)}">${esc(c)} (${(groups[c] || []).length} รายการ)</option>`).join('');
+  $('invCatSelect').value = picked; if ($('invCatSelect').selectedIndex < 0) $('invCatSelect').value = '';
+  $('invCatSelect').onchange = showCat;
+  showCat();
+  $('invLowTable').innerHTML = db.items.filter(i => i.stock <= i.low).sort((a, b) => a.stock - b.stock).map(i => `<tr><td><strong>${esc(i.name)}</strong></td><td><span class="badge ${i.stock <= 0 ? 'b-err' : 'b-warn'}">${i.stock <= 0 ? 'หมด' : `${i.stock} · ใกล้หมด`}</span></td><td>${i.low}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">ไม่มีสินค้าใกล้หมด</td></tr>';
+  $('invValue').textContent = money(db.items.reduce((s, i) => s + i.stock * i.cost, 0));
+  $('invLogTable').innerHTML = db.invLogs.map(l => `<tr><td>${new Date(l.time).toLocaleString()}</td><td>${esc(l.itemName)}</td><td>${esc(l.type)}</td><td>${l.qty}</td><td>${esc(l.note || '-')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">ไม่มีประวัติ</td></tr>';
+}
+$('newPoBtn').onclick = () => openStockModal('PO รับเข้า');
+$('stockAdjBtn').onclick = () => openStockModal('ปรับปรุงสต็อก');
+function openStockModal(type) {
+  openModal(`<h3>${type}</h3><div class="field"><label>สินค้า</label><select id="stItem">${db.items.map(i => `<option value="${esc(i.id)}">${esc(i.name)} (${i.stock})</option>`).join('')}</select></div><div class="field"><label>จำนวน</label><input id="stQty" type="number" value="10"></div><div class="field"><label>หมายเหตุ</label><input id="stNote"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="stOk">บันทึก</button></div>`);
+  $('stOk').onclick = () => { const it = db.items.find(x => x.id === $('stItem').value), q = +$('stQty').value || 0; if (!it || !q) return; it.stock += q; db.invLogs.unshift({ time: new Date().toISOString(), itemName: it.name, type, qty: q, note: $('stNote').value.trim() }); saveDB(); closeModal(); renderAll(); };
+}
+function ensureCustCodes() {
+  let added = false;
+  db.customers.forEach(c => {
+    if (c.code) return;
+    db.custSeq = (db.custSeq || 0) + 1;
+    c.code = `C${String(db.custSeq).padStart(4, '0')}-${new Date().getFullYear()}`;
+    added = true;
+  });
+  if (added) saveDB();
+}
+function renderCustomers() {
+  ensureCustCodes();
+  $('custTable').innerHTML = db.customers.map((c, i) => `<tr><td><strong>${esc(c.code)}</strong></td><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${money(c.spent)}</td><td><span class="badge b-ok">${c.points} แต้ม</span></td><td><button class="btn-soft btn-sm" data-cedit="${i}">แก้ไข</button> <button class="btn-danger btn-sm" data-cdel="${i}">ลบ</button></td></tr>`).join('');
+  $('custTable').querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => editCustomer(db.customers[+b.dataset.cedit]));
+$('custTable').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { db.customers.splice(+b.dataset.cdel, 1); saveDB(); renderAll(); });
+}
+function editCustomer(c) {
+  openModal(`<h3>แก้ไขลูกค้า ${esc(c.code)}</h3><div class="field"><label>ชื่อ</label><input id="cName"></div><div class="field"><label>เบอร์โทร</label><input id="cPhone"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="cSave">บันทึก</button></div>`);
+  $('cName').value = c.name; $('cPhone').value = c.phone || '';
+  $('cSave').onclick = () => {
+    const name = $('cName').value.trim();
+    if (!name) { toast('กรุณาใส่ชื่อ'); return; }
+    c.name = name; c.phone = $('cPhone').value.trim(); saveDB(); closeModal(); renderAll(); toast('บันทึกแล้ว');
+  };
+}
+$('addCustBtn').onclick = () => {
+  openModal(`<h3>เพิ่มลูกค้า</h3><div class="field"><label>ชื่อ</label><input id="cName"></div><div class="field"><label>เบอร์โทร</label><input id="cPhone"></div><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="cSave">บันทึก</button></div>`);
+  $('cSave').onclick = () => { db.customers.push({ id: uid('c'), name: $('cName').value.trim() || 'ลูกค้า', phone: $('cPhone').value.trim(), spent: 0, points: 0 }); saveDB(); closeModal(); renderAll(); };
+};
+// คืนฟังก์ชันตรวจว่าบิลอยู่ในช่วงเวลาที่เลือกไว้
+function receiptFilter() {
+  const p = $('rcPeriod').value, today = new Date().toLocaleDateString('sv');
+  [['rcDayBox', 'day'], ['rcMonthBox', 'month'], ['rcYearBox', 'year'], ['rcCustom', 'custom']].forEach(([id, v]) => $(id).classList.toggle('hidden', p !== v));
+  if (!$('rcDay').value) $('rcDay').value = today;
+  if (!$('rcMonth').value) $('rcMonth').value = today.slice(0, 7);
+  const now = new Date().getFullYear(), picked = $('rcYear').value;
+  const first = Math.min(now, ...db.receipts.map(r => new Date(r.time).getFullYear()));
+  $('rcYear').innerHTML = Array.from({ length: now - first + 1 }, (_, i) => `<option>${now - i}</option>`).join('');
+  $('rcYear').value = picked; if (!$('rcYear').value) $('rcYear').value = String(now);
+  return r => {
+    const d = new Date(r.time).toLocaleDateString('sv');
+    if (p === 'day') return d === $('rcDay').value;
+    if (p === 'month') return d.startsWith($('rcMonth').value);
+    if (p === 'year') return d.startsWith($('rcYear').value);
+    if (p === 'custom') return d >= $('rcFrom').value && d <= ($('rcTo').value || '9999-12-31');
+    return true;
+  };
+}
+function renderReceipts() {
+  const match = receiptFilter();
+  const list = db.receipts.map((r, i) => [r, i]).filter(([r]) => match(r)); // i = ลำดับจริงในข้อมูล
+  $('rcInfo').textContent = `พบ ${list.length} บิล`;
+  $('receiptTable').innerHTML = list.map(([r, i]) => `<tr><td><strong>${esc(r.id)}</strong></td><td>${new Date(r.time).toLocaleString()}</td><td>${esc(r.custName)}</td><td>${esc(r.payMethod)} (${esc(r.payCurrency || 'LAK')})</td><td>${money(r.total)}</td><td><span class="badge ${r.status === 'PAID' ? 'b-ok' : 'b-err'}">${r.status}</span></td><td class="row-actions"><button class="btn-soft btn-sm" data-pr="${i}">พิมพ์</button><button class="btn-ghost btn-sm" data-pv="${i}">ดูภาพ</button>${r.status === 'PAID' ? `<button class="btn-danger btn-sm" data-rf="${i}">คืนเงิน</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">ไม่มีบิลในช่วงนี้</td></tr>';
+  $('receiptTable').querySelectorAll('[data-pr]').forEach(b => b.onclick = () => printReceiptCanvas(db.receipts[+b.dataset.pr]));
+  $('receiptTable').querySelectorAll('[data-pv]').forEach(b => b.onclick = () => previewReceiptModal(db.receipts[+b.dataset.pv]));
+  $('receiptTable').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { const r = db.receipts[+b.dataset.rf]; r.status = 'REFUNDED'; r.items.forEach(c => { const it = db.items.find(x => x.id === c.id); if (it) it.stock += c.qty; }); saveDB(); renderAll(); toast('คืนเงินแล้ว'); });
+}
+
+const ymd = d => new Date(d).toLocaleDateString('sv'); // YYYY-MM-DD ตามเวลาเครื่อง
+const weekStart = d => { const x = new Date(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return ymd(x); }; // เริ่มวันจันทร์
+function reportRange() {
+  const p = $('rpPeriod').value, today = ymd(new Date());
+  // ช่องเลือกที่ตรงกับช่วงเวลา
+  $('rpDateBox').classList.toggle('hidden', p !== 'day' && p !== 'week');
+  $('rpMonthBox').classList.toggle('hidden', p !== 'month');
+  $('rpYearBox').classList.toggle('hidden', p !== 'year');
+  $('rpCustom').classList.toggle('hidden', p !== 'custom');
+  $('rpDateLabel').textContent = p === 'week' ? 'เลือกวันใดก็ได้ในสัปดาห์ที่ต้องการ' : 'เลือกวันที่';
+  if (!$('rpDate').value) $('rpDate').value = today;
+  if (!$('rpMonth').value) $('rpMonth').value = today.slice(0, 7);
+  // รายการปี: ปีปัจจุบันย้อนลงไปถึงปีของบิลเก่าสุด
+  const now = new Date().getFullYear(), picked = $('rpYear').value || String(now);
+  const first = Math.min(now, ...db.receipts.map(r => new Date(r.time).getFullYear()));
+  $('rpYear').innerHTML = Array.from({ length: now - first + 1 }, (_, i) => `<option>${now - i}</option>`).join('');
+  $('rpYear').value = picked;
+  if (!$('rpYear').value) $('rpYear').value = String(now);
+  if (p === 'all') return ['', '9999-12-31'];
+  if (p === 'custom') return [$('rpFrom').value, $('rpTo').value || '9999-12-31'];
+  if (p === 'year') return [`${$('rpYear').value}-01-01`, `${$('rpYear').value}-12-31`];
+  if (p === 'month') {
+    const [y, m] = $('rpMonth').value.split('-').map(Number);
+    return [`${$('rpMonth').value}-01`, ymd(new Date(y, m, 0))];
+  }
+  const day = $('rpDate').value;
+  if (p === 'day') return [day, day];
+  const start = weekStart(day + 'T12:00'), end = new Date(start + 'T12:00');
+  end.setDate(end.getDate() + 6);
+  return [start, ymd(end)];
+}
+function renderTimeSummary(paid) {
+  // แบ่งยอดตามช่วงเวลาที่เลือกด้านบน: รายปี/ทั้งหมด แบ่งเป็นเดือน นอกนั้นแบ่งเป็นวัน
+  const [from, to] = reportRange(), period = $('rpPeriod').value, map = {};
+  const long = period === 'year' || period === 'all' || (period === 'custom' && (new Date(to) - new Date(from || 0)) / 864e5 > 62);
+  const mode = long ? 'month' : 'day';
+  paid.forEach(r => {
+    const d = ymd(r.time);
+    const k = mode === 'day' ? d : d.slice(0, 7);
+    const m = map[k] ||= { n: 0, sales: 0, profit: 0 };
+    m.n++; m.sales += r.total;
+    r.items.forEach(c => { const it = db.items.find(x => x.id === c.id); m.profit += (Number(c.price ?? it?.price ?? 0) - Number(c.cost ?? it?.cost ?? 0)) * Number(c.qty || 0); });
+  });
+  $('rpTimeTable').querySelector('tbody').innerHTML = Object.keys(map).sort().reverse()
+    .map(k => `<tr><td>${k}</td><td>${map[k].n}</td><td>${money(map[k].sales)}</td><td>${money(map[k].profit)}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">ไม่มียอดขายในช่วงนี้</td></tr>';
+}
+function renderReports() {
+  const filterType = $('rpSaleTypeFilter')?.value || 'ALL';
+  const [from, to] = reportRange();
+  $('rpRangeText').textContent = $('rpPeriod').value === 'all' ? 'ทุกวัน' : `${from || 'เริ่มแรก'} ถึง ${to === '9999-12-31' ? 'ล่าสุด' : to}`;
+  $('reportSourceBox').classList.toggle('hidden', !isAdmin());
+  const paidAll = (isAdmin() && $('reportSource').value === 'booth' ? boothData().bills : db.receipts).filter(r => r.status === 'PAID' && ymd(r.time) >= from && ymd(r.time) <= to);
+  const paid = filterType === 'ALL'
+    ? paidAll
+    : paidAll.filter(r => (r.saleType || r.items?.[0]?.saleType || 'ขายปลีก') === filterType);
+
+  renderTimeSummary(paid);
+  const itemMap = {};
+
+  paid.forEach(r => {
+    const saleType = String(r.saleType || 'ขายปลีก');
+    r.items.forEach(c => {
+      const master = db.items.find(x => x.id === c.id);
+      const itemType = String(c.saleType || saleType || 'ขายปลีก');
+      const unitCost = Number(c.cost ?? master?.cost ?? 0);
+      const unitPrice = Number(c.price ?? master?.price ?? 0);
+      const qty = Number(c.qty || 0);
+      const costTotal = unitCost * qty;
+      const salesTotal = unitPrice * qty;
+      const profitTotal = salesTotal - costTotal;
+
+      const key = `${c.name}__${itemType}`;
+      if (!itemMap[key]) {
+        itemMap[key] = { name: c.name, saleType: itemType, qty: 0, unitCost, unitPrice, costTotal: 0, salesTotal: 0, profitTotal: 0 };
+      }
+      itemMap[key].qty += qty;
+      itemMap[key].unitCost = unitCost;
+      itemMap[key].unitPrice = unitPrice;
+      itemMap[key].costTotal += costTotal;
+      itemMap[key].salesTotal += salesTotal;
+      itemMap[key].profitTotal += profitTotal;
+    });
+  });
+
+  const rows = Object.values(itemMap).sort((a, b) => b.profitTotal - a.profitTotal);
+  const sales = paid.reduce((s, r) => s + r.total, 0);
+  const profit = rows.reduce((s, x) => s + x.profitTotal, 0);
+
+  $('rpSales').textContent = money(sales);
+  $('rpProfit').textContent = money(profit);
+  $('rpBills').textContent = paid.length;
+  $('rpAvg').textContent = money(paid.length ? sales / paid.length : 0);
+
+  const byPay = {};
+  paid.forEach(r => {
+    byPay[r.payMethod] = byPay[r.payMethod] || { n: 0, sum: 0 };
+    byPay[r.payMethod].n++;
+    byPay[r.payMethod].sum += r.total;
+  });
+  $('rpPayTable').querySelector('tbody').innerHTML = Object.entries(byPay)
+    .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.n}</td><td>${money(v.sum)}</td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted">-</td></tr>';
+
+  // รวมปลีก/ส่งของสินค้าเดียวกัน แล้วเรียงตามจำนวนที่ขาย
+  const byName = {};
+  rows.forEach(x => { const m = byName[x.name] ||= { name: x.name, qty: 0, sales: 0 }; m.qty += x.qty; m.sales += x.salesTotal; });
+  const dir = $('rpTopSort').value === 'asc' ? 1 : -1;
+  $('rpTopTable').querySelector('tbody').innerHTML = Object.values(byName)
+    .sort((a, b) => dir * (a.qty - b.qty || a.sales - b.sales))
+    .map(x => `<tr><td>${esc(x.name)}</td><td>${x.qty}</td><td>${money(x.sales)}</td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted">-</td></tr>';
+
+  $('rpItemProfitTable').querySelector('tbody').innerHTML = rows.length
+    ? rows.map(x => `
+        <tr>
+          <td><strong>${esc(x.name)}</strong></td>
+          <td><span class="badge ${x.saleType === 'ขายส่ง' ? 'b-warn' : 'b-info'}">${esc(x.saleType)}</span></td>
+          <td>${x.qty}</td>
+          <td>${money(x.costTotal / (x.qty || 1))}</td>
+          <td>${money(x.salesTotal / (x.qty || 1))}</td>
+          <td>${money(x.profitTotal / (x.qty || 1))}</td>
+          <td>${money(x.costTotal)}</td>
+          <td>${money(x.salesTotal)}</td>
+          <td><span class="badge ${x.profitTotal >= 0 ? 'b-ok' : 'b-err'}">${money(x.profitTotal)}</span></td>
+        </tr>`).join('')
+    : '<tr><td colspan="9" class="muted">ยังไม่มีข้อมูลการขาย</td></tr>';
+}
+['rcPeriod', 'rcDay', 'rcMonth', 'rcYear', 'rcFrom', 'rcTo'].forEach(id => $(id).onchange = () => { renderReceipts(); applyPerms(); });
+$('rpSaleTypeFilter')?.addEventListener('change', renderReports);
+['rpTopSort', 'rpFrom', 'rpTo', 'rpDate', 'rpMonth', 'rpYear'].forEach(id => $(id).onchange = renderReports);
+$('rpPeriod').onchange = renderReports;
+
+/* ดาวน์โหลดและพิมพ์รายงาน */
+function reportSections() {
+  const f = $('rpSaleTypeFilter');
+  const summary = [['ช่วงเวลา', $('rpRangeText').textContent], ['ประเภทการขาย', f.options[f.selectedIndex].text], ['พิมพ์เมื่อ', new Date().toLocaleString()],
+    ['ยอดขายสุทธิ', $('rpSales').textContent], ['กำไรขั้นต้น', $('rpProfit').textContent], ['จำนวนบิล', $('rpBills').textContent], ['ยอดเฉลี่ย/บิล', $('rpAvg').textContent]];
+  const read = id => [...$(id).rows].map(r => [...r.cells].map(c => c.textContent.trim()));
+  return [['สรุป', summary], ['สรุปยอดตามเวลา', read('rpTimeTable')], ['ช่องทางชำระเงิน', read('rpPayTable')], [`สินค้าขายดี (${$('rpTopSort').selectedOptions[0].text})`, read('rpTopTable')], ['กำไรรายสินค้า', read('rpItemProfitTable')]];
+}
+$('rpCsvBtn').onclick = () => {
+  renderReports();
+  const cell = v => `"${v.replace(/"/g, '""')}"`;
+  const text = reportSections().map(([title, rows]) => [[title], ...rows].map(r => r.map(cell).join(',')).join('\n')).join('\n\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv' }));
+  a.download = `report-${new Date().toLocaleDateString('sv')}.csv`; a.click();
+};
+$('rpPrintBtn').onclick = () => {
+  renderReports();
+  const table = rows => `<table class="rows" style="width:100%;border-collapse:collapse;font-size:10px">${rows.map(r => `<tr>${r.map(c => `<td style="border:1px solid #999;padding:3px">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('printSheet').innerHTML = `<div class="rpt" style="padding:10mm;background:white;color:black"><h2>${esc(db.settings.storeName)} - สรุปยอดขาย</h2>${reportSections().map(([t, rows]) => `<h3>${t}</h3>${table(rows)}`).join('')}</div>`;
+  window.print();
+};
+
+/* Settings & JSON Import/Export */
+function renderSettings() {
+  $('setStoreName').value = db.settings.storeName; $('setStorePhone').value = db.settings.storePhone || ''; $('setCurrency').value = db.settings.currency; $('setTax').value = db.settings.tax;
+  $('setThbRate').value = db.settings.thbRate; $('setUsdRate').value = db.settings.usdRate; $('setPointRate').value = db.settings.pointRate;
+  $('setPaper').value = db.settings.paper || '58'; $('setLang').value = db.settings.lang || 'th';
+  $('setPrintMode').value = db.settings.printMode || 'serial';
+  $('setDark').value = db.settings.dark || '160'; $('setFont').value = db.settings.fontScale || '1'; $('setAutoPrint').value = db.settings.autoPrint || 'print';
+  showAdvPrint($('setPrintMode').value !== 'serial');
+  $('empTable').innerHTML = db.employees.map(e => `<tr><td>${esc(e.name)}</td><td>${e.role === 'Admin' ? 'Admin · ทุกส่วน' : esc(permsOf(e).map(k => PERMS[k]).join(', '))}</td><td>••••</td><td><button class="btn-soft btn-sm" data-ed="${esc(e.id)}">แก้ไข</button> <button class="btn-danger btn-sm" data-del="${esc(e.id)}">ลบ</button></td></tr>`).join('');
+  $('empTable').querySelectorAll('[data-ed]').forEach(x => x.onclick = () => editEmployee(x.dataset.ed));
+  $('empTable').querySelectorAll('[data-del]').forEach(x => x.onclick = () => deleteEmployee(x.dataset.del));
+}
+$('saveSettingsBtn').onclick = () => {
+  db.settings = { ...db.settings, storeName: $('setStoreName').value.trim() || 'POS', storePhone: $('setStorePhone').value.trim(), currency: $('setCurrency').value.trim() || 'LAK', tax: +$('setTax').value || 0, thbRate: +$('setThbRate').value || 650, usdRate: +$('setUsdRate').value || 22000, pointRate: +$('setPointRate').value || 10000, paper: $('setPaper').value, lang: $('setLang').value };
+  saveDB(); renderAll(); toast('บันทึกแล้ว');
+};
+function editEmployee(id) {
+  if (!isAdmin()) return;
+  const emp = db.employees.find(e => e.id === id);
+  const perms = emp ? permsOf(emp) : ['pos', 'tickets', 'receipts'];
+  openModal(`<h3>${emp ? 'แก้ไข' : 'เพิ่ม'}พนักงาน</h3>
+    <div class="field"><label>ชื่อ</label><input id="emName" value="${esc(emp?.name || '')}"></div>
+    <div class="field"><label>ระดับ</label><select id="emRole"><option value="Cashier">พนักงาน</option><option value="Admin">Admin (ทุกอย่าง)</option></select></div>
+    <div class="field" id="emPerms"><label>เข้าถึงส่วนไหนได้</label>${Object.entries(PERMS).map(([k, v]) => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0"><input type="checkbox" value="${k}" ${perms.includes(k) ? 'checked' : ''} style="width:auto">${v}</label>`).join('')}</div>
+    <div class="field"><label>PIN (ตัวเลข 4-6 หลัก${emp ? ', เว้นว่างถ้าไม่เปลี่ยน' : ''})</label><input id="emPin" type="password" inputmode="numeric" maxlength="6"></div>
+    <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-primary" id="emSave">บันทึก</button></div>`);
+  $('emRole').value = emp?.role === 'Admin' ? 'Admin' : 'Cashier';
+  const sync = () => $('emPerms').classList.toggle('hidden', $('emRole').value === 'Admin');
+  $('emRole').onchange = sync; sync();
+  $('emSave').onclick = () => {
+    const name = $('emName').value.trim(), role = $('emRole').value, pin = $('emPin').value.trim();
+    const chosen = [...$('emPerms').querySelectorAll('input:checked')].map(x => x.value);
+    if (!name) return toast('กรุณาใส่ชื่อ');
+    if ((pin || !emp) && !/^\d{4,6}$/.test(pin)) return toast('PIN ต้องเป็นตัวเลข 4-6 หลัก');
+    if (role !== 'Admin' && !chosen.length) return toast('เลือกสิทธิ์อย่างน้อย 1 ส่วน');
+    if (emp?.role === 'Admin' && role !== 'Admin' && db.employees.filter(e => e.active && e.role === 'Admin').length < 2) return toast('ต้องมี Admin อย่างน้อย 1 คน');
+    const data = { name, role, perms: chosen, active: true };
+    if (pin) data.pin = pin;
+    if (emp) Object.assign(emp, data); else db.employees.push({ id: uid('e'), ...data });
+    if (emp && emp.id === db.activeEmp.id) db.activeEmp = { id: emp.id, name, role };
+    saveDB(); closeModal(); renderAll(); toast('บันทึกแล้ว');
+  };
+}
+function deleteEmployee(id) {
+  const emp = db.employees.find(e => e.id === id);
+  if (!isAdmin() || !emp) return;
+  if (id === db.activeEmp.id) return toast('ลบบัญชีที่กำลังใช้อยู่ไม่ได้');
+  openModal(`<h3>ลบพนักงาน</h3><p>ลบ ${esc(emp.name)} ?</p><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-danger" id="emDel">ลบ</button></div>`);
+  $('emDel').onclick = () => { db.employees = db.employees.filter(e => e.id !== id); saveDB(); closeModal(); renderAll(); toast('ลบแล้ว'); };
+}
+$('addEmpBtn').onclick = () => editEmployee();
+$('backupBtn').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' })); a.download = 'pos-backup.json'; a.click();
+};
+$('importJsonBtn').onclick = () => $('importFileInput').click();
+$('importFileInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const imported = JSON.parse(await f.text());
+    if (!Array.isArray(imported.items)) throw new Error('โครงสร้าง JSON ไม่ถูกต้อง');
+    const d = defaultDB();
+    db = { ...d, ...imported, settings: { ...d.settings, ...(imported.settings || {}) } };
+    saveDB(); renderAll(); toast('นำเข้า JSON สำเร็จ');
+  } catch (err) { toast('นำเข้าไม่สำเร็จ: ' + err.message); }
+  e.target.value = '';
+};
+$('resetAllBtn').onclick = () => {
+  openModal(`<h3>ยืนยันรีเซ็ตข้อมูล</h3><p class="muted">รีเซ็ตข้อมูลทั้งหมดกลับเป็นค่าเริ่มต้น?</p><div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ยกเลิก</button><button class="btn-danger" id="cfReset">ยืนยัน</button></div>`);
+  $('cfReset').onclick = () => { db = defaultDB(); cart = []; saveDB(); closeModal(); renderAll(); toast('รีเซ็ตแล้ว'); };
+};
+
+/* Canvas Raster Bitmap (GS v 0) + System Print / PNG Share Bridge */
+function buildReceiptText(r) {
+  const isLo = db.settings.lang === 'lo';
+  return [
+    db.settings.storeName,
+    ...(db.settings.storePhone ? [`${isLo ? 'ໂທ' : 'โทร'}: ${db.settings.storePhone}`] : []),
+    `${isLo ? 'ໃບບິນ' : 'บิล'}: ${r.id} (${r.saleType || 'ขายปลีก'})`,
+    new Date(r.time).toLocaleString(),
+    '--------------------------------',
+    ...r.items.map(c => `${c.name} x${c.qty} = ${fmt(c.price * c.qty)}`),
+    '--------------------------------',
+    `${isLo ? 'ລວມ' : 'รวม'}: ${fmt(r.total)} ${db.settings.currency}`,
+    `${isLo ? 'ຊຳລະ' : 'ชำระ'}: ${r.payMethod} (${r.payCurrency || 'LAK'})`,
+    isLo ? 'ຂອບໃຈທີ່ໃຊ້ບໍລິການ' : 'ขอบคุณที่ใช้บริการ'
+  ].join('\n');
+}
+function buildReceiptCanvas(r) {
+  const W = db.settings.paper === '80' ? 576 : 384, z = +(db.settings.fontScale || 1);
+  const lo = db.settings.lang === 'lo';
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+  canvas.width = W; canvas.height = Math.ceil((300 + r.items.length * 34) * z);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, canvas.height); g.fillStyle = '#000';
+  const font = (n, bold) => g.font = `${bold ? 'bold ' : ''}${Math.round(n * z)}px "Noto Sans Lao","Noto Sans Thai",sans-serif`;
+  let y = 36 * z;
+  const mid = t => { g.textAlign = 'center'; g.fillText(t, W / 2, y, W - 8); y += 32 * z; };
+  const row = (a, v) => { g.textAlign = 'left'; g.fillText(a, 4, y, W * 0.6); g.textAlign = 'right'; g.fillText(v, W - 4, y, W * 0.38); y += 34 * z; };
+  const rule = () => { g.fillRect(0, y - 22 * z, W, 2); y += 12 * z; };
+  font(30, true); if (r.booth) mid('*** บิลบูธ ***'); mid(db.settings.storeName);
+  font(22); if (db.settings.storePhone) mid(`${lo ? 'ໂທ' : 'โทร'}: ${db.settings.storePhone}`);
+  mid(`${lo ? 'ໃບບິນ' : 'บิล'}: ${r.id} (${r.saleType || 'ขายปลีก'})`); mid(new Date(r.time).toLocaleString()); rule();
+  r.items.forEach(c => row(`${c.name} x${c.qty}`, fmt(c.price * c.qty))); rule();
+  if (r.disc) row(lo ? 'ສ່ວນຫຼຸດ' : 'ส่วนลด', fmt(r.disc));
+  if (r.tax) row(lo ? 'ພາສີ' : 'ภาษี', fmt(r.tax));
+  font(28, true); row(lo ? 'ລວມ' : 'รวม', `${fmt(r.total)} ${db.settings.currency}`);
+  font(22); row(lo ? 'ຊຳລະ' : 'ชำระ', `${r.payMethod} (${r.payCurrency || 'LAK'})`);
+  if (r.recv) row(lo ? 'ຮັບເງິນ' : 'รับเงิน', `${fmt(r.recv)} ${r.payCurrency}`);
+  if (r.changeLAK) row(lo ? 'ເງິນທອນ' : 'เงินทอน', `${fmt(r.changeLAK)} LAK`);
+  mid(lo ? 'ຂອບໃຈທີ່ໃຊ້ບໍລິການ' : 'ขอบคุณที่ใช้บริการ');
+  const out = document.createElement('canvas');
+  out.width = W; out.height = Math.min(canvas.height, Math.ceil(y));
+  out.getContext('2d').drawImage(canvas, 0, 0);
+  return out;
+}
+function canvasToRasterBytes(canvas) {
+  const w = canvas.width, h = canvas.height, bytesPerRow = Math.ceil(w / 8);
+  const img = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = [27, 64]; // ESC @ เริ่มต้นเครื่องพิมพ์
+  const BAND = 128;     // แบ่งส่งเป็นช่วง กันบัฟเฟอร์เครื่องล้น
+  for (let top = 0; top < h; top += BAND) {
+    const rows = Math.min(BAND, h - top);
+    out.push(29, 118, 48, 0, bytesPerRow & 255, bytesPerRow >> 8, rows & 255, rows >> 8);
+    for (let y = top; y < top + rows; y++) {
+      for (let bx = 0; bx < bytesPerRow; bx++) {
+        let b = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const x = bx * 8 + bit;
+          if (x >= w) continue;
+          const i = (y * w + x) * 4;
+          if (0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2] < +(db.settings.dark || 160)) b |= 128 >> bit;
+        }
+        out.push(b);
+      }
+    }
+  }
+  out.push(10, 10, 10, 10);
+  return new Uint8Array(out);
+}
+function previewReceiptModal(r) {
+  const c = buildReceiptCanvas(r);
+  const dataUrl = c.toDataURL('image/png');
+  openModal(`
+    <h3>ตัวอย่างใบเสร็จ (${esc(db.settings.paper)}mm)</h3>
+    <div style="overflow:auto;border:1px solid #cbd5e1;border-radius:10px;padding:8px;background:#f8fafc"><img src="${dataUrl}" style="width:100%;display:block"></div>
+    <div class="row-actions" style="margin-top:10px">
+      <button class="btn-primary btn-sm" id="mPrint">พิมพ์ใบเสร็จ</button>
+      <button class="btn-soft btn-sm" id="mSysPrint">พิมพ์ผ่านระบบ</button>
+      <button class="btn-soft btn-sm" id="mSharePng">แชร์รูป PNG</button>
+      <button class="btn-ghost btn-sm" id="mCopyTxt">คัดลอกข้อความ</button>
+    </div>
+    <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ปิด</button></div>`);
+  $('mPrint').onclick = () => printReceiptCanvas(r);
+  $('mSysPrint').onclick = () => {
+    const sh = $('printSheet');
+    sh.innerHTML = `<img src="${dataUrl}">`;
+    sh.classList.remove('hidden');
+    window.print();
+    setTimeout(() => sh.classList.add('hidden'), 600);
+  };
+  $('mSharePng').onclick = async () => {
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    const file = new File([blob], `${r.id}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: r.id, files: [file] });
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${r.id}.png`; a.click();
+      toast('ดาวน์โหลดรูป PNG แล้ว');
+    }
+  };
+  $('mCopyTxt').onclick = async () => {
+    await navigator.clipboard?.writeText(buildReceiptText(r));
+    toast('คัดลอกข้อความบิลแล้ว');
+  };
+}
+const commonServices = ['0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+$('connectBtBtn').onclick = async () => {
+  if (!navigator.bluetooth) { toast('ไม่รองรับ Web Bluetooth — ใช้พิมพ์ผ่านระบบ/แชร์รูป PNG ได้'); return; }
+  try {
+    btDevice = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: commonServices });
+    btDevice.addEventListener('gattserverdisconnected', onBtDisconnected);
+    const server = await btDevice.gatt.connect(); btChar = null;
+    for (const sid of commonServices) {
+      try { const svc = await server.getPrimaryService(sid); const chars = await svc.getCharacteristics(); btChar = chars.find(c => c.properties.writeWithoutResponse || c.properties.write); if (btChar) break; } catch {}
+    }
+    $('btPill').className = 'pill adv-print' + (btChar ? ' ok' : '');
+    $('btText').textContent = btChar ? `เครื่องพิมพ์: ${btDevice.name || 'พร้อมใช้'}` : 'เครื่องพิมพ์: ไม่พบช่องส่ง';
+    $('btStatus').textContent = btChar ? `เชื่อมต่อ ${btDevice.name} แล้ว` : 'ไม่พบ Write Characteristic';
+  } catch (e) { toast('เชื่อมต่อไม่สำเร็จ: ' + e.message); }
+};
+function onBtDisconnected() {
+  btChar = null;
+  $('btPill').className = 'pill adv-print';
+  $('btText').textContent = 'เครื่องพิมพ์: ออฟไลน์';
+  $('btStatus').textContent = 'การเชื่อมต่อหลุด กรุณาเชื่อมต่อใหม่';
+}
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+async function writeBle(data) {
+  const ack = btChar.properties.write;
+  let size = 180;
+  for (let i = 0; i < data.length;) {
+    const part = data.slice(i, i + size);
+    try {
+      if (ack) await btChar.writeValueWithResponse(part);
+      else await btChar.writeValueWithoutResponse(part);
+    } catch (e) {
+      if (size > 20 && btChar) { size = 20; continue; }
+      throw e;
+    }
+    i += part.length;
+    if (!ack) await sleep(size > 20 ? 40 : 15);
+  }
+}
+function sendRawBT(data) {
+  let bin = '';
+  data.forEach(b => bin += String.fromCharCode(b));
+  location.href = `intent:base64,${btoa(bin)}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+}
+const printMode = () => db.settings.printMode || 'escpos';
+const canDirectPrint = () => printMode() !== 'ble' || !!btChar;
+/* เชื่อมต่อเครื่องพิมพ์ตรง (Web Serial) */
+let serialPort = null;
+function serialState(ok, msg) {
+  $('btPill').className = 'pill' + (ok ? ' ok' : '');
+  $('btText').textContent = 'เครื่องพิมพ์: ' + (ok ? 'พร้อมใช้' : 'ออฟไลน์');
+  $('btStatus').textContent = msg;
+  $('btStatus').classList.remove('hidden');
+}
+async function openSerial(port) {
+  try {
+    if (!port.writable) await port.open({ baudRate: 9600 });
+    serialPort = port; serialState(true, 'เชื่อมต่อเครื่องพิมพ์แล้ว');
+  } catch (e) { serialPort = null; serialState(false, 'เชื่อมต่อไม่ได้ ตรวจว่าเปิดเครื่องพิมพ์ และปิดแอปอื่นที่ใช้อยู่'); }
+}
+async function autoSerial() {
+  if (!navigator.serial || printMode() !== 'serial') return;
+  const [port] = await navigator.serial.getPorts();
+  if (port) await openSerial(port); else serialState(false, 'ยังไม่ได้เลือกเครื่องพิมพ์');
+}
+async function dropSerial() {
+  const p = serialPort; serialPort = null;
+  if (p) await p.close().catch(() => {});
+}
+$('connectSerialBtn').onclick = async () => {
+  if (!navigator.serial) { toast('เบราว์เซอร์นี้ต่อตรงไม่ได้ ใช้ Chrome ผ่าน HTTPS'); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    await dropSerial();
+    for (const old of await navigator.serial.getPorts()) if (old !== port && old.forget) await old.forget();
+    db.settings.printMode = $('setPrintMode').value = 'serial'; saveDB();
+    await openSerial(port);
+  } catch (e) { toast('ยังไม่ได้เลือกเครื่องพิมพ์'); }
+};
+async function writeSerial(data) {
+  if (!serialPort) await autoSerial();
+  if (!serialPort) throw new Error('ยังไม่ได้ต่อเครื่องพิมพ์ พิมพ์ซ้ำได้จากหน้าใบเสร็จ');
+  let writer;
+  try {
+    writer = serialPort.writable.getWriter();
+    for (let i = 0; i < data.length; i += 512) { await writer.write(data.slice(i, i + 512)); await sleep(15); }
+    writer.releaseLock();
+  } catch (e) {
+    if (writer) writer.releaseLock();
+    await dropSerial(); serialState(false, 'การเชื่อมต่อหลุด');
+    throw e;
+  }
+}
+const txt = v => String(v ?? '').replace(/#/g, '＃').replace(/%/g, '％').replace(/'/g, '’').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function buildReceiptHtml(r) {
+  const lo = db.settings.lang === 'lo';
+  const row = (a, b) => `<tr><td>${txt(a)}</td><td align="right">${txt(b)}</td></tr>`;
+  let rows = r.items.map(c => row(`${c.name} x${c.qty}`, fmt(c.price * c.qty))).join('');
+  rows += '<tr><td colspan="2"><hr></td></tr>';
+  if (r.disc) rows += row(lo ? 'ສ່ວນຫຼຸດ' : 'ส่วนลด', fmt(r.disc));
+  if (r.tax) rows += row(lo ? 'ພາສີ' : 'ภาษี', fmt(r.tax));
+  rows += row(lo ? 'ລວມ' : 'รวม', `${fmt(r.total)} ${db.settings.currency}`);
+  rows += row(lo ? 'ຊຳລະ' : 'ชำระ', `${r.payMethod} (${r.payCurrency || 'LAK'})`);
+  if (r.recv) rows += row(lo ? 'ຮັບເງິນ' : 'รับเงิน', `${fmt(r.recv)} ${r.payCurrency}`);
+  if (r.changeLAK) rows += row(lo ? 'ເງິນທອນ' : 'เงินทอน', `${fmt(r.changeLAK)} LAK`);
+  return `<html><head><meta charset="utf-8"><style>*{font-weight:bold;color:black;font-size:28px}h3{font-size:34px}td{vertical-align:top}td+td{white-space:nowrap}</style></head><body style="margin:0;font-size:28px">` +
+    `<h3 align="center">${txt(db.settings.storeName)}</h3>` +
+    (db.settings.storePhone ? `<div align="center">${txt(lo ? 'ໂທ' : 'โทร')}: ${txt(db.settings.storePhone)}</div>` : '') +
+    `<div>${lo ? 'ໃບບິນ' : 'บิล'}: ${txt(r.id)} (${txt(r.saleType || 'ขายปลีก')})<br>${txt(new Date(r.time).toLocaleString())}</div><hr>` +
+    `<table width="${db.settings.paper === '80' ? 576 : 384}">${rows}</table>` +
+    `<p align="center">${lo ? 'ຂອບໃຈທີ່ໃຊ້ບໍລິການ' : 'ขอบคุณที่ใช้บริการ'}</p></body></html>`;
+}
+function sendEscPosService(r) {
+  const src = encodeURIComponent('data:text/html,' + buildReceiptHtml(r));
+  location.href = `print://escpos.org/escpos/bt/print?srcTp=uri&srcObj=html&numCopies=1&src='${src}'`;
+}
+let printing = false;
+async function printReceiptCanvas(r) {
+  if (!canDirectPrint()) { previewReceiptModal(r); toast('ยังไม่ได้ต่อเครื่องพิมพ์'); return; }
+  if (printing) { toast('กำลังพิมพ์บิลก่อนหน้า กรุณารอสักครู่'); return; }
+  printing = true;
+  try {
+    if (printMode() === 'escpos') { sendEscPosService(r); return; }
+    const data = canvasToRasterBytes(buildReceiptCanvas(r));
+    if (printMode() === 'rawbt') sendRawBT(data);
+    else { if (printMode() === 'serial') await writeSerial(data); else await writeBle(data); toast('ส่งใบเสร็จไปเครื่องพิมพ์แล้ว'); }
+  } catch (e) {
+    toast('พิมพ์ไม่สำเร็จ: ' + e.message);
+  } finally {
+    printing = false;
+  }
+}
+function showAdvPrint(show) {
+  document.querySelectorAll('.adv-print').forEach(el => el.classList.toggle('hidden', !show));
+  $('advPrintBtn').textContent = show ? 'ซ่อนและกลับไปใช้การต่อตรง' : 'แสดงตัวเลือกพิมพ์อื่น';
+}
+$('advPrintBtn').onclick = () => {
+  const show = $('setPrintMode').closest('.field').classList.contains('hidden');
+  if (!show) { db.settings.printMode = $('setPrintMode').value = 'serial'; saveDB(); autoSerial(); }
+  showAdvPrint(show);
+};
+['setPaper', 'setLang'].forEach(id => $(id).onchange = () => {
+  db.settings[id === 'setPaper' ? 'paper' : 'lang'] = $(id).value; saveDB(); toast('บันทึกแล้ว');
+});
+$('setPrintMode').onchange = () => { db.settings.printMode = $('setPrintMode').value; saveDB(); };
+$('previewCanvasBtn').onclick = () => previewReceiptModal({ id: 'PREVIEW-01', saleType: 'ขายปลีก', time: new Date().toISOString(), payMethod: 'เงินสด', payCurrency: 'LAK', items: [{ name: 'กาแฟกระป๋อง', qty: 2, price: 12000 }], total: 24000 });
+$('testPrintBtn').onclick = () => printReceiptCanvas({ id: 'TEST-01', saleType: 'ขายปลีก', time: new Date().toISOString(), payMethod: 'TEST', payCurrency: 'LAK', items: [{ name: 'ทดสอบพิมพ์', qty: 1, price: 5000 }], total: 5000 });
+
+/* Camera barcode scanner (works alongside HID scanner on #scanInput and SKU #itSku) */
+let camStream = null, camRaf = 0, camFacing = 'environment', camLocked = false, camTargetId = 'scanInput', camZxingReader = null, camContinuous = false, camLastCode = { v: '', t: 0 };
+
+function handleScannedCode(raw) {
+  const code = String(raw || '').trim();
+  if (!code) return;
+  const input = $(camTargetId || 'scanInput');
+  if (!input) return;
+  input.value = code;
+  if (camTargetId === 'scanInput' || camTargetId === 'boothCode') {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  } else {
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
+
+function stopCameraScan() {
+  camLocked = false;
+  if (camRaf) { cancelAnimationFrame(camRaf); camRaf = 0; }
+  if (camZxingReader) {
+    try { camZxingReader.reset(); } catch {}
+    camZxingReader = null;
+  }
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop());
+    camStream = null;
+  }
+  const target = camTargetId || 'scanInput';
+  camTargetId = 'scanInput';
+  $('camBg').classList.remove('open');
+  $('camBox').innerHTML = '';
+  setTimeout(() => $(target)?.focus(), 80);
+}
+
+async function loadZxingFallback() {
+  if (window.ZXing?.BrowserMultiFormatReader) return window.ZXing;
+  await new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+  return window.ZXing;
+}
+
+function onCamDetected(val) {
+  const code = String(val || '').trim();
+  if (!code) return;
+  const now = Date.now();
+  if (camContinuous) {
+    // รหัสเดิมที่ยังค้างหน้ากล้องไม่นับซ้ำ ต้องพ้นกล้องเกิน 1.2 วินาทีก่อน
+    if (camLastCode.v === code && now - camLastCode.t < 1200) { camLastCode.t = now; return; }
+    camLastCode = { v: code, t: now };
+    handleScannedCode(code);
+    const h = $('camHint');
+    if (h) h.textContent = 'สแกนล่าสุด: ' + code;
+    return;
+  }
+  camLocked = true;
+  const target = camTargetId;
+  stopCameraScan();
+  camTargetId = target;
+  handleScannedCode(code);
+  camTargetId = 'scanInput';
+}
+
+async function startCameraScan(targetId = 'scanInput') {
+  camTargetId = targetId || 'scanInput';
+  camLastCode = { v: '', t: 0 };
+  if (!navigator.mediaDevices?.getUserMedia) {
+    toast('อุปกรณ์นี้ไม่รองรับการเปิดกล้อง — ใช้เครื่องสแกนหรือพิมพ์ได้');
+    $(camTargetId)?.focus();
+    return;
+  }
+  $('camBox').innerHTML = `
+    <h3>สแกนบาร์โค้ดด้วยกล้อง</h3>
+    <div style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3">
+      <video id="camVideo" playsinline autoplay muted style="width:100%;height:100%;object-fit:cover"></video>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <div class="muted" id="camHint">จ่อบาร์โค้ดให้อยู่ในกรอบ...</div>
+      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;cursor:pointer">
+        <input type="checkbox" id="camContChk" ${camContinuous ? 'checked' : ''} style="width:auto">สแกนต่อเนื่อง
+      </label>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-ghost" id="camSwitchBtn">สลับกล้อง</button>
+      <button type="button" class="btn-danger" id="camCloseBtn">ปิดกล้อง</button>
+    </div>`;
+  $('camBg').classList.add('open');
+  const currentTarget = camTargetId;
+  $('camContChk').onchange = e => { camContinuous = !!e.target.checked; };
+  $('camCloseBtn').onclick = stopCameraScan;
+  $('camSwitchBtn').onclick = () => {
+    camFacing = camFacing === 'environment' ? 'user' : 'environment';
+    stopCameraScan();
+    setTimeout(() => startCameraScan(currentTarget), 120);
+  };
+
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: camFacing } },
+      audio: false
+    });
+    const video = $('camVideo');
+    video.srcObject = camStream;
+    await video.play();
+
+    if ('BarcodeDetector' in window) {
+      const detector = new BarcodeDetector({
+        formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'qr_code', 'itf']
+      });
+      const tick = async () => {
+        if (!camStream || camLocked) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length) {
+            onCamDetected(codes[0].rawValue);
+            if (camLocked) return;
+          }
+        } catch {}
+        camRaf = requestAnimationFrame(tick);
+      };
+      camRaf = requestAnimationFrame(tick);
+    } else {
+      const ZXing = await loadZxingFallback();
+      camZxingReader = new ZXing.BrowserMultiFormatReader();
+      camZxingReader.decodeFromVideoElement(video, (result) => {
+        if (result && !camLocked) {
+          onCamDetected(result.getText());
+        }
+      });
+    }
+  } catch (err) {
+    toast('เปิดกล้องไม่ได้: ' + (err?.message || 'ตรวจสอบสิทธิ์กล้อง'));
+    stopCameraScan();
+  }
+}
+
+$('camBg').addEventListener('click', e => { if (e.target === $('camBg')) stopCameraScan(); });
+$('camScanBtn')?.addEventListener('click', () => startCameraScan('scanInput'));
+
+/* ออกบาร์โค้ด (Code 128) ทำงานได้แบบออฟไลน์ */
+const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+const bcQty = {};
+const bcValid = v => /^[ -~]{1,20}$/.test(v || '');
+function barcodeSvg(text) {
+  const codes = [104, ...[...text].map(c => c.charCodeAt(0) - 32)];
+  const check = codes.reduce((sum, c, i) => sum + c * (i || 1), 0) % 103;
+  let x = 10, bars = '';
+  [...codes, check, 106].forEach(c => [...C128[c]].forEach((n, i) => {
+    if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${n}" height="50"/>`;
+    x += +n;
+  }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x + 10} 50" preserveAspectRatio="none" style="width:100%;height:14mm;fill:black">${bars}</svg>`;
+}
+function renderBarcode() {
+  const cfg = labelCfg();
+  Object.entries(LB_IDS).forEach(([k, id]) => $(id).value = cfg[k]);
+  renderLabelPreview();
+  const q = $('bcSearch').value.trim().toLowerCase();
+  $('bcList').innerHTML = db.items.filter(i => `${i.name} ${i.cat} ${i.sku || ''}`.toLowerCase().includes(q)).map(i =>
+    `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e2e8f0">
+      <div style="flex:1"><strong>${esc(i.name)}</strong><div class="muted">${esc(i.sku || 'ยังไม่มีรหัส')}</div></div>
+      <input type="number" min="0" max="200" data-bc="${esc(i.id)}" value="${bcQty[i.id] || 0}" style="width:80px">
+    </div>`).join('');
+  $('bcList').querySelectorAll('[data-bc]').forEach(el => el.oninput = () => { bcQty[el.dataset.bc] = Math.min(200, Math.max(0, Math.floor(+el.value) || 0)); renderLabelPreview(); });
+}
+$('bcSearch').oninput = renderBarcode;
+const BASE_CATS = ['เครื่องดื่ม', 'เครื่องดื่มแอลกอฮอล์', 'ขนมและของว่าง', 'อาหารแห้ง', 'ข้าวสารและเครื่องปรุง', 'ของใช้ส่วนตัว', 'ของใช้ในบ้าน', 'สังฆทานและของทำบุญ', 'เครื่องเขียน', 'บุหรี่', 'อื่นๆ'];
+const allCats = () => [...new Set([...BASE_CATS, ...db.items.map(i => (i.cat || '').trim()).filter(Boolean)])];
+function newSku(extra) {
+  const used = new Set([...db.items.map(i => (i.sku || '').toUpperCase()), extra]);
+  let seq = 100001, code;
+  do code = String(seq++); while (used.has(code));
+  return code;
+}
+$('bcGenBtn').onclick = () => {
+  let n = 0;
+  db.items.forEach(i => { if (!(i.sku || '').trim()) { i.sku = newSku(); n++; } });
+  saveDB(); renderAll(); toast(n ? `สร้างรหัสแล้ว ${n} รายการ` : 'สินค้าทุกรายการมีรหัสแล้ว');
+};
+const LB = { type: 'gap', w: 50, h: 30, gap: 2, cols: 1, x: 0, y: 0 };
+const LB_IDS = { type: 'lbType', w: 'lbW', h: 'lbH', gap: 'lbGap', cols: 'lbCols', x: 'lbX', y: 'lbY' };
+const clamp = (v, min, max, d) => v === '' || isNaN(+v) ? d : Math.min(max, Math.max(min, +v));
+function labelCfg() {
+  const c = { ...LB, ...db.settings.label };
+  return { type: c.type, w: clamp(c.w, 20, 110, 50), h: clamp(c.h, 15, 100, 30), gap: clamp(c.gap, 0, 20, 2), cols: Math.round(clamp(c.cols, 1, 4, 1)), x: clamp(c.x, -10, 10, 0), y: clamp(c.y, -10, 10, 0) };
+}
+function labelHtml(i, c) {
+  return `<div style="width:${c.w}mm;height:${c.h}mm;box-sizing:border-box;padding:1.5mm;overflow:hidden;text-align:center;color:black;font-size:3mm;line-height:1.2;break-inside:avoid">
+    <div style="position:relative;left:${c.x}mm;top:${c.y}mm">
+    <div style="white-space:nowrap;overflow:hidden;font-weight:bold">${esc(i.name)}</div>
+    ${barcodeSvg(i.sku).replace('height:14mm', `height:${c.h - 11}mm`)}
+    <div>${esc(i.sku)} · ${money(i.price)}</div></div></div>`;
+}
+function renderLabelPreview() {
+  const item = db.items.find(i => bcQty[i.id] && bcValid(i.sku)) || db.items.find(i => bcValid(i.sku));
+  $('lbPreview').innerHTML = item ? labelHtml(item, labelCfg()) : '';
+}
+Object.entries(LB_IDS).forEach(([k, id]) => $(id).onchange = () => {
+  db.settings.label = { ...LB, ...db.settings.label, [k]: $(id).value };
+  db.settings.label = labelCfg(); saveDB(); $(id).value = db.settings.label[k]; renderLabelPreview();
+});
+function labelCanvas(item) {
+  const W = db.settings.paper === '80' ? 576 : 384;
+  const box = document.createElement('div'); box.innerHTML = barcodeSvg(item.sku);
+  const svg = box.firstChild, modules = +svg.getAttribute('viewBox').split(' ')[2], unit = Math.min(3, Math.floor(W / modules));
+  if (unit < 1) return null;
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = W; c.height = 176;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, 176); g.fillStyle = '#000'; g.textAlign = 'center';
+  g.font = 'bold 24px sans-serif'; g.fillText(item.name, W / 2, 28, W - 8);
+  const left = Math.floor((W - modules * unit) / 2);
+  svg.querySelectorAll('rect').forEach(r => g.fillRect(left + r.getAttribute('x') * unit, 40, r.getAttribute('width') * unit, 80));
+  g.font = '22px sans-serif'; g.fillText(`${item.sku} · ${money(item.price)}`, W / 2, 150, W - 8);
+  return c;
+}
+$('bcDirectBtn').onclick = async () => {
+  const chosen = db.items.filter(i => bcQty[i.id]);
+  if (!chosen.length) return toast('ใส่จำนวนดวงก่อน');
+  const jobs = chosen.map(i => ({ item: i, canvas: bcValid(i.sku) ? labelCanvas(i) : null }));
+  const bad = jobs.find(j => !j.canvas);
+  if (bad) return toast(`${bad.item.name}: ยังไม่มีรหัส หรือรหัสยาวเกินกระดาษ`);
+  $('bcDirectBtn').disabled = true;
+  try {
+    for (const j of jobs) {
+      const data = canvasToRasterBytes(j.canvas);
+      for (let n = 0; n < bcQty[j.item.id]; n++) await writeSerial(data);
+    }
+    toast('ส่งบาร์โค้ดไปเครื่องพิมพ์แล้ว');
+  } catch (e) { toast('พิมพ์ไม่สำเร็จ: ' + e.message); }
+  $('bcDirectBtn').disabled = false;
+};
+$('bcPrintBtn').onclick = () => {
+  const chosen = db.items.filter(i => bcQty[i.id]);
+  if (!chosen.length) return toast('ใส่จำนวนดวงก่อน');
+  const bad = chosen.find(i => !bcValid(i.sku));
+  if (bad) return toast(`${bad.name}: ยังไม่มีรหัส หรือรหัสใช้พิมพ์ไม่ได้`);
+  const c = labelCfg();
+  const labels = chosen.flatMap(i => Array(bcQty[i.id]).fill(labelHtml(i, c)));
+  if (c.type === 'a4') {
+    $('printSheet').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:${c.gap}mm;padding:8mm;background:white">${labels.join('')}</div>`;
+  } else {
+    // ม้วน: หนึ่งหน้ากระดาษ = หนึ่งแถวป้าย
+    const pw = c.w * c.cols + c.gap * (c.cols - 1), ph = c.h + (c.type === 'cont' ? c.gap : 0);
+    let pages = '';
+    for (let n = 0; n < labels.length; n += c.cols)
+      pages += `<div style="display:flex;gap:${c.gap}mm;width:${pw}mm;height:${ph}mm;overflow:hidden;background:white;${n + c.cols < labels.length ? 'break-after:page' : ''}">${labels.slice(n, n + c.cols).join('')}</div>`;
+    $('printSheet').innerHTML = `<style>@page{size:${pw}mm ${ph}mm;margin:0}</style>${pages}`;
+  }
+  window.print();
+};
+
+/* รายงานสต็อก */
+const SR_HEAD = ['หมวดหมู่', 'SKU', 'สินค้า', 'คงเหลือ', 'ต้นทุน', 'ราคาปลีก', 'ราคาส่ง', 'มูลค่าทุน', 'สถานะ'];
+const srCatOf = i => (i.cat || '').trim() || 'ไม่ระบุหมวด';
+function stockList() {
+  const cat = $('srCat').value;
+  return db.items.filter(i => !cat || srCatOf(i) === cat).sort((a, b) => srCatOf(a).localeCompare(srCatOf(b), 'th') || a.name.localeCompare(b.name, 'th'));
+}
+// ตัวเลขไม่ใส่คอมมาหรือสกุลเงิน เพื่อให้ Excel รวมยอดได้
+const srRows = (list, fmtNum) => list.map(i => [srCatOf(i), i.sku || '', i.name, Number(i.stock || 0), fmtNum(Number(i.cost || 0)), fmtNum(Number(i.price || 0)), i.wholesalePrice ? fmtNum(Number(i.wholesalePrice)) : '', fmtNum(Number(i.cost || 0) * Number(i.stock || 0)), i.stock <= 0 ? 'หมด' : i.stock <= i.low ? 'ใกล้หมด' : 'ปกติ']);
+function srSummaryText(list) {
+  return `${list.length} รายการ · ${list.reduce((n, i) => n + Number(i.stock || 0), 0)} ชิ้น · มูลค่าทุน ${money(list.reduce((n, i) => n + Number(i.cost || 0) * Number(i.stock || 0), 0))}`;
+}
+function renderStockReport() {
+  const picked = $('srCat').value, cats = [...new Set(db.items.map(srCatOf))].sort((a, b) => a.localeCompare(b, 'th'));
+  $('srCat').innerHTML = '<option value="">ทั้งหมด</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('srCat').value = cats.includes(picked) ? picked : '';
+  const list = stockList();
+  $('srSummary').textContent = srSummaryText(list);
+  $('srTable').innerHTML = `<thead><tr>${SR_HEAD.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${srRows(list, v => v.toLocaleString()).map(r => `<tr>${r.map(c => `<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+$('srCat').onchange = renderStockReport;
+$('srCsvBtn').onclick = () => {
+  const cell = v => `"${String(v).replace(/"/g, '""')}"`;
+  const text = [SR_HEAD, ...srRows(stockList(), v => v)].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + text], { type: 'text/csv' }));
+  a.download = `stock-${new Date().toLocaleDateString('sv')}.csv`; a.click();
+};
+$('srPrintBtn').onclick = () => {
+  const list = stockList(), cell = (c, tag) => `<${tag} style="border:1px solid #999;padding:3px;text-align:left">${esc(String(c))}</${tag}>`;
+  $('printSheet').innerHTML = `<div class="rpt" style="padding:8mm;background:white;color:black"><h2>${esc(db.settings.storeName)} - รายงานสต็อก</h2>
+    <p>${esc($('srCat').value || 'ทุกหมวด')} · ${new Date().toLocaleString()}<br>${srSummaryText(list)}</p>
+    <table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr>${SR_HEAD.map(h => cell(h, 'th')).join('')}</tr></thead><tbody>${srRows(list, v => v.toLocaleString()).map(r => `<tr>${r.map(c => cell(c, 'td').replace('<td ', c === 'หมด' ? '<td class="st-out" ' : c === 'ใกล้หมด' ? '<td class="st-low" ' : '<td ')).join('')}</tr>`).join('')}</tbody></table></div>`;
+  window.print();
+};
+
+let boothMode = false, boothStash = [], storeStash = [];
+const stockOf = i => boothMode ? (boothData().stock[i.id] || 0) : i.stock;
+function updateShiftBtn() {
+  const sells = isAdmin() || !me()?.perms || me().perms.includes('pos');
+  const onBooth = boothMode || !!document.querySelector('#view-booth.active, #view-boothbills.active') || !sells;
+  $('shiftBtn').classList.remove('hidden');
+  $('shiftBtn').textContent = onBooth ? 'ปิดกะบูธ' : db.shift.open ? 'ปิดกะ' : 'เปิดกะ';
+  $('shiftBtn').onclick = onBooth ? () => {
+    const btn = $('shiftBtn');
+    if (btn.textContent !== 'กดอีกครั้งเพื่อยืนยัน') { btn.textContent = 'กดอีกครั้งเพื่อยืนยัน'; setTimeout(updateShiftBtn, 4000); return; }
+    $('boothClose').click(); updateShiftBtn();
+  } : triggerShiftModal;
+}
+function setBoothMode(on) {
+  setTimeout(updateShiftBtn);
+  if (on === boothMode) return;
+  if (on) { storeStash = cart; cart = boothStash; } else { boothStash = cart; cart = storeStash; }
+  boothMode = on; $('billDiscount').value = 0;
+}
+const boothData = () => db.booth || (db.booth = { stock: {}, bills: [] });
+const myOpenBills = () => boothData().bills.filter(b => b.cashierId === db.activeEmp.id && !b.closed);
+function findBoothItem() {
+  const code = $('boothCode').value.trim().toLowerCase();
+  if (!code) return null;
+  return db.items.find(i => (i.sku || '').toLowerCase() === code) || db.items.find(i => i.name.toLowerCase() === code);
+}
+function showBoothItem() {
+  const it = findBoothItem();
+  $('boothName').value = it ? it.name : $('boothCode').value.trim() ? 'ไม่พบสินค้า' : '';
+  $('boothMain').value = it ? it.stock : '';
+  return it;
+}
+function cancelBoothBill(r) {
+  if (!r || r.status === 'REFUNDED') return;
+  const bo = boothData();
+  r.status = 'REFUNDED';
+  r.items.forEach(c => { bo.stock[c.id] = (bo.stock[c.id] || 0) + c.qty; });
+  const cust = db.customers.find(x => x.id === r.custId);
+  if (cust) { cust.spent -= r.total; cust.points -= Math.floor(r.total / (db.settings.pointRate || 10000)); }
+  saveDB(); renderAll(); toast('ยกเลิกบิลแล้ว สินค้ากลับเข้าบูธ');
+}
+function renderBooth() {
+  const bo = boothData();
+  $('boothList').innerHTML = db.items.map(i => `<option value="${esc(i.sku || i.name)}">${esc(i.name)}</option>`).join('');
+  showBoothItem();
+  const sum = all => { const list = all.filter(b => b.status !== 'REFUNDED'); const by = p => list.filter(b => b.payMethod === p).reduce((a, b) => a + b.total, 0); return `${list.length} บิล · รวม ${fmt(list.reduce((a, b) => a + b.total, 0))} (เงินสด ${fmt(by('เงินสด'))} · โอน/QR ${fmt(by('โอน/QR'))} · บัตร ${fmt(by('บัตร'))})`; };
+  const mine = x => isAdmin() || x.cashierId === db.activeEmp.id;
+  const open = bo.bills.filter(b => mine(b) && !b.closed);
+  $('boothShift').innerHTML = `<div>ยังไม่ปิดกะ: ${sum(open)}</div>` + (bo.closings || []).filter(mine).slice(0, 5).map(c => `<div>ปิดเมื่อ ${new Date(c.time).toLocaleString()} · ${esc(c.name)} · ${esc(c.text)}</div>`).join('');
+  const bills = bo.bills.filter(mine);
+  $('boothBillSum').innerHTML = `<strong>${sum(bills)}</strong>`;
+  $('boothBills').innerHTML = bills.map((b, i) => `<div style="padding:10px 0;border-bottom:1px solid #ddd">${esc(b.id)} · ${new Date(b.time).toLocaleString()} · ${esc(b.cashier)} · <strong>${fmt(b.total)}</strong> <button type="button" class="btn-soft" data-bv="${i}">ดู/พิมพ์</button> ${b.status === 'REFUNDED' ? '<strong style="color:#b91c1c">ยกเลิกแล้ว</strong>' : isAdmin() || !b.closed ? `<button type="button" class="btn-soft" data-bc="${i}">ยกเลิกบิล</button>` : ''}</div>`).join('') || 'ยังไม่มีบิลบูธ';
+  $('boothBills').querySelectorAll('[data-bc]').forEach(btn => btn.onclick = () => {
+    if (btn.textContent !== 'กดอีกครั้งเพื่อยกเลิก') { btn.textContent = 'กดอีกครั้งเพื่อยกเลิก'; setTimeout(() => btn.textContent = 'ยกเลิกบิล', 4000); return; }
+    cancelBoothBill(bills[+btn.dataset.bc]);
+  });
+  $('boothBills').querySelectorAll('[data-bv]').forEach(b => b.onclick = () => previewReceiptModal(bills[+b.dataset.bv]));
+  const inBooth = db.items.filter(i => bo.stock[i.id] > 0);
+  $('boothLoaded').innerHTML = '<h3>รายการที่นำเข้าบูธ</h3>' + (inBooth.map(i => `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ddd"><span>${esc(i.name)}</span><strong>${bo.stock[i.id]}</strong></div>`).join('') || 'ยังไม่มี');
+}
+$('boothLoad').onclick = () => {
+  const it = findBoothItem(), code = $('boothCode').value.trim(), q = Number($('boothQty').value);
+  if (!code || !it) { toast('ไม่พบสินค้า'); return; }
+  if (!Number.isInteger(q) || q <= 0 || q > it.stock) { toast(`เบิกได้ไม่เกิน ${it.stock}`); return; }
+  it.stock -= q; boothData().stock[it.id] = (boothData().stock[it.id] || 0) + q;
+  $('boothCode').value = ''; $('boothQty').value = 1; saveDB(); renderAll(); toast(`เบิก ${it.name} x${q}`);
+};
+$('reportSource').onchange = () => renderReports();
+$('boothScanBtn').onclick = () => startCameraScan('boothCode');
+$('boothCode').oninput = showBoothItem;
+$('boothCode').onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (showBoothItem()) setTimeout(() => { $('boothQty').focus(); $('boothQty').select(); }, 150);
+  else toast('ไม่พบสินค้า');
+};
+$('boothQty').onkeydown = e => { if (e.key === 'Enter') { $('boothLoad').click(); $('boothCode').focus(); } };
+$('boothClose').onclick = () => {
+  const bo = boothData(), list = bo.bills.filter(b => (isAdmin() || b.cashierId === db.activeEmp.id) && !b.closed && b.status !== 'REFUNDED');
+  if (!list.length) { toast('ไม่มีบิลในกะนี้'); return; }
+  const total = list.reduce((x, b) => x + b.total, 0), cash = list.filter(b => b.payMethod === 'เงินสด').reduce((x, b) => x + b.total, 0);
+  (bo.closings || (bo.closings = [])).unshift({ time: new Date().toISOString(), cashierId: db.activeEmp.id, name: db.activeEmp.name, text: `${list.length} บิล รวม ${fmt(total)} เงินสด ${fmt(cash)} อื่น ๆ ${fmt(total - cash)}` });
+  list.forEach(b => b.closed = true); saveDB(); renderBooth(); toast(`ปิดกะแล้ว ยอดขาย ${fmt(total)}`);
+};
+$('boothReturn').onclick = () => {
+  const bo = boothData();
+  db.items.forEach(i => { if (bo.stock[i.id] > 0) { i.stock += bo.stock[i.id]; delete bo.stock[i.id]; } });
+  boothStash = []; saveDB(); renderAll(); toast('คืนสินค้าเข้าร้านแล้ว');
+};
+function renderAll() {
+  renderBooth();
+  $('holdBtn').classList.toggle('hidden', boothMode);
+  $('cartTitle').textContent = boothMode ? 'บิลบูธ' : 'บิลปัจจุบัน';
+  $('storeTitle').textContent = db.settings.storeName;
+  $('shiftBadge').textContent = `${db.shift.open ? 'กะเปิดอยู่' : 'กะปิดอยู่'} · ผู้ใช้: ${db.activeEmp.name}`;
+  $('shiftBtn').textContent = db.shift.open ? 'ปิดกะ' : 'เปิดกะ';
+  updateShiftBtn();
+  $('shiftWarningBanner').classList.toggle('hidden', db.shift.open || boothMode);
+  renderPOS(); renderTickets(); renderItems(); renderBarcode(); renderStockReport(); renderInventory(); renderCustomers(); renderReceipts(); renderReports(); renderSettings();
+  applyPerms();
+}
+// เปิดหน้าใหม่ BLE จะไม่ได้ต่ออยู่ จึงกลับไปใช้ ESC POS Print Service
+if (db.settings.printMode === 'ble') { db.settings.printMode = 'escpos'; saveDB(); }
+if (navigator.serial && !db.settings.serialDefault) { db.settings.printMode = 'serial'; db.settings.serialDefault = true; saveDB(); }
+async function openDrawer() {
+  try { await writeSerial(new Uint8Array([0x1B, 0x70, 0x00, 0x19, 0xFA])); toast('ส่งคำสั่งเปิดลิ้นชักแล้ว'); }
+  catch (e) { toast('เปิดลิ้นชักไม่ได้: ' + e.message); }
+}
+async function afterSale(r) {
+  const mode = db.settings.autoPrint || 'print';
+  if (mode === 'none') return;
+  for (const step of mode.split('-')) {
+    if (step === 'drawer') await openDrawer(); else await printReceiptCanvas(r);
+    await sleep(300);
+  }
+}
+$('openDrawerBtn').onclick = openDrawer;
+$('retrySerialBtn').onclick = async () => { db.settings.printMode = $('setPrintMode').value = 'serial'; saveDB(); await dropSerial(); await autoSerial(); };
+[['setDark', 'dark'], ['setFont', 'fontScale'], ['setAutoPrint', 'autoPrint']].forEach(([id, key]) => $(id).onchange = () => { db.settings[key] = $(id).value; saveDB(); toast('บันทึกแล้ว'); });
+if (!db.settings.boothSellPerm) {
+  db.employees.forEach(e => { if (e.perms?.includes('booth') && !e.perms.includes('boothsell')) e.perms.push('boothsell'); });
+  db.settings.boothSellPerm = true; saveDB();
+}
+if (!db.settings.boothBillsPerm) {
+  db.employees.forEach(e => { if (e.perms?.includes('boothsell') && !e.perms.includes('boothbills')) e.perms.push('boothbills'); });
+  db.settings.boothBillsPerm = true; saveDB();
+}
+if (!db.settings.boothSeeded) {
+  if (!db.employees.some(e => e.id === 'emp-booth')) db.employees.push({ id: 'emp-booth', name: 'พนักงานบูธ', role: 'Cashier', pin: '1111', active: true, perms: ['boothsell', 'booth', 'boothbills'] });
+  db.settings.boothSeeded = true; saveDB();
+}
+renderAll();
+showLock();
+autoSerial();
+</script>
+<script>
+/* ===== ซิงก์ขึ้น Supabase (ส่งอัตโนมัติเมื่อมีเน็ต) ===== */
+(() => {
+const URL_ = 'https://ojqsrmnsevkuzibtrqgv.supabase.co', KEY = 'sb_publishable_mHdycfPRKD9XW8hb1npAeA_6_5jEB-w';
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+let session = read('pos_cloud_session', null), sent = read('pos_cloud_sent', {}), online = false, busy = false, lastError = '';
+const device = read('pos_cloud_device', null) || Math.random().toString(36).slice(2, 10);
+write('pos_cloud_device', device);
+const hash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h + ':' + t.length; };
+
+function records() {
+  ensureCustCodes();
+  const bo = boothData(), out = [];
+  const add = (kind, id, data) => out.push({ kind, id: String(id), data });
+  db.receipts.forEach(r => add('bill', r.id, r));
+  bo.bills.forEach(r => add('booth_bill', r.id, r));
+  db.items.forEach(i => add('item', i.id, { ...i, boothStock: bo.stock[i.id] || 0 }));
+  db.customers.forEach(c => add('customer', c.id || c.code, c));
+  return out;
+}
+const pending = () => records().filter(r => sent[r.kind + '/' + r.id] !== hash(JSON.stringify(r.data)));
+
+const call = (path, opt = {}) => {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+  return fetch(URL_ + path, { ...opt, signal: stop.signal, headers: { apikey: KEY, 'Content-Type': 'application/json', ...opt.headers } }).finally(() => clearTimeout(t));
+};
+async function token(body, type) {
+  const res = await call('/auth/v1/token?grant_type=' + type, { method: 'POST', body: JSON.stringify(body) });
+  if (!res.ok) {
+    if (type === 'refresh_token' && (res.status === 400 || res.status === 401)) { session = null; write('pos_cloud_session', null); }
+    throw new Error(type === 'password' ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : 'ต้องเข้าระบบคลาวด์ใหม่');
+  }
+  const j = await res.json();
+  session = { access: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000, email: j.user?.email };
+  write('pos_cloud_session', session);
+}
+
+function paint() {
+  const bills = pending().filter(r => r.kind.endsWith('bill')).length;
+  btn.textContent = `${online ? '🟢 ออนไลน์' : '🔴 ออฟไลน์'}${bills ? ` · บิลรอส่ง ${bills}` : ''}${!session ? ' · ยังไม่เข้าคลาวด์' : ''}`;
+  const info = $('cloudInfo');
+  if (info) info.textContent = `บิลรอส่ง ${bills} · ข้อมูลรอส่งทั้งหมด ${pending().length}${lastError ? ' · ' + lastError : ''}`;
+}
+async function sync() {
+  if (busy) return;
+  busy = true;
+  try {
+    try { online = navigator.onLine !== false && (await call('/auth/v1/health')).ok; } catch (e) { online = false; }
+    if (!online || !session) return;
+    if (Date.now() > session.until) await token({ refresh_token: session.refresh }, 'refresh_token');
+    const list = pending().sort((a, b) => b.kind.endsWith('bill') - a.kind.endsWith('bill'));
+    for (let i = 0; i < list.length; i += 100) {
+      const part = list.slice(i, i + 100).map(r => ({ ...r, mark: hash(JSON.stringify(r.data)) }));
+      const res = await call('/rest/v1/pos_records?on_conflict=device_id,kind,id', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + session.access, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(part.map(r => ({ device_id: device, kind: r.kind, id: r.id, data: r.data, updated_at: new Date().toISOString() })))
+      });
+      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ส่งข้อมูล' : 'ส่งไม่สำเร็จ (' + res.status + ')');
+      part.forEach(r => sent[r.kind + '/' + r.id] = r.mark);
+      write('pos_cloud_sent', sent);
+    }
+    lastError = '';
+  } catch (e) { lastError = e.message; }
+  finally { busy = false; paint(); }
+}
+
+function panel() {
+  openModal(`<h3>สถานะคลาวด์</h3><div id="cloudInfo"></div>
+  ${session ? `<div>เข้าระบบ: ${esc(session.email || '')}</div>` : `<div class="field"><label>อีเมลเจ้าของ</label><input id="cloudEmail" type="email"></div><div class="field"><label>รหัสผ่าน</label><input id="cloudPass" type="password"></div>`}
+  <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ปิด</button>${session ? '<button class="btn-soft" id="cloudOut">ออกจากคลาวด์</button><button class="btn-primary" id="cloudSend">ส่งตอนนี้</button>' : '<button class="btn-primary" id="cloudIn">เข้าระบบ</button>'}</div>`);
+  paint();
+  if (session) {
+    $('cloudSend').onclick = async () => { await sync(); toast(!online ? 'ยังออฟไลน์ บิลยังอยู่ในเครื่อง' : lastError || 'ส่งข้อมูลแล้ว'); };
+    $('cloudOut').onclick = () => { session = null; write('pos_cloud_session', null); closeModal(); paint(); };
+  } else {
+    $('cloudIn').onclick = async () => {
+      try { await token({ email: $('cloudEmail').value.trim(), password: $('cloudPass').value }, 'password'); closeModal(); toast('เข้าคลาวด์แล้ว'); sync(); }
+      catch (e) { $('cloudInfo').textContent = e.name === 'AbortError' || e instanceof TypeError ? 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ต' : e.message; }
+    };
+  }
+}
+const btn = document.createElement('button');
+btn.type = 'button'; btn.id = 'cloudBtn'; btn.className = 'btn-soft btn-sm'; btn.onclick = panel;
+$('shiftBtn').after(btn);
+addEventListener('online', sync);
+addEventListener('offline', () => { online = false; paint(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+setInterval(sync, 15000);
+paint(); sync();
+})();
+</script>
+</body>
+</html>
