@@ -233,6 +233,35 @@ th{color:var(--muted);font-size:12px;font-weight:700;background:#f8fafc;white-sp
 #view-booth input { width: 100%; min-height: 48px; padding: 10px 14px; }
 #view-booth .card > button { min-height: 48px; padding: 10px 16px; }
 #view-booth .card > h3 { margin: 0; }
+/* มือถือเท่านั้น: ตัวหนังสือและปุ่มใหญ่ขึ้น */
+@media (max-width: 600px) {
+  body { font-size: 17px !important; }
+  button, .btn-sm, .btn-pay-now { font-size: 16px !important; min-height: 46px; padding: 10px 14px !important; }
+  input, select, textarea { font-size: 17px !important; min-height: 48px; }
+  input[type=checkbox], input[type=radio] { min-height: 0; width: 22px; height: 22px; }
+  label, th, td, small, .pill, .field label { font-size: 15px !important; }
+  h3 { font-size: 20px; }
+  .p-card strong { font-size: 17px !important; }
+  .p-card .p-meta { font-size: 14px !important; }
+  .p-card .p-mode { font-size: 12px !important; }
+  .p-card .p-price { font-size: 19px !important; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar > * { min-width: 0; max-width: 100%; }
+  .toolbar .scan-wrap { flex: 1 0 100%; }
+  .view .card, .view .container { min-width: 0; max-width: 100%; }
+  .pos-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .pos-grid > * { min-width: 0; }
+}
+/* แท็บเล็ตและคอม: เมนูอยู่ด้านซ้าย (มือถือคงเดิม) */
+@media (min-width: 768px) and (min-height: 600px) {
+  body { padding-left: 196px; }
+  .topbar { position: fixed !important; top: 0; bottom: 0; left: 0; right: auto; width: 196px; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px 10px !important; overflow-y: auto; }
+  .topbar .nav { flex-direction: column; flex: none; overflow: visible; width: 100%; }
+  .topbar .nav button { text-align: left; font-size: 14px; padding: 10px 12px; }
+  .topbar .top-right { flex-direction: column; align-items: stretch; margin: 0; }
+  .sticky-total { top: 12px !important; }
+  .cart { top: 12px !important; }
+}
 </style>
 </head>
 <body>
@@ -2168,6 +2197,74 @@ async function syncStore() {
     write('pos_cloud_store', local);
   }
 }
+/* สต๊อกกลาง: ส่งเฉพาะยอดเพิ่ม/ลด แล้วดึงยอดรวมกลับมา */
+let stockState = read('pos_cloud_stock', { base: {}, out: null, joined: false }), stockReady = null;
+const keyOf = i => String(i.sku || i.name).trim().toLowerCase();
+const auth = () => ({ Authorization: 'Bearer ' + session.access });
+const saveStock = () => { if (!write('pos_cloud_stock', stockState)) throw new Error('พื้นที่เครื่องเต็ม ซิงก์สต๊อกไม่ได้'); };
+const localStock = () => {
+  const bo = boothData(), map = {};
+  db.items.forEach(i => {
+    const k = keyOf(i);
+    if (!map[k + '|shop']) { map[k + '|shop'] = { item: i, qty: +i.stock || 0 }; map[k + '|booth'] = { item: i, qty: bo.stock[i.id] || 0 }; }
+  });
+  return map;
+};
+async function getStock() {
+  const res = await call('/rest/v1/pos_stock?select=key,location,qty,info&order=key,location', { headers: auth() });
+  if (!res.ok) throw new Error('ดึงสต๊อกกลางไม่ได้ (' + res.status + ')');
+  return res.json();
+}
+async function sendStock(batch) {
+  const res = await call('/rest/v1/rpc/apply_stock', { method: 'POST', headers: auth(), body: JSON.stringify({ p_id: batch.id, p_moves: batch.moves, p_seed: !!batch.seed }) });
+  if (!res.ok) throw new Error('ส่งสต๊อกไม่สำเร็จ (' + res.status + ')');
+}
+const move = (k, e, delta) => { const [key, location] = k.split(/\|(?=[a-z]+$)/); const { stock, id, ...info } = e.item; return { key, location, delta, info }; };
+const batchId = () => device + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function applyStock(rows) {
+  const local = localStock(), bo = boothData();
+  let changed = false;
+  rows.forEach(r => {
+    const k = r.key + '|' + r.location, base = stockState.base[k];
+    let entry = local[k];
+    if (!entry) {
+      if (base !== undefined) return; // ลบในเครื่องนี้แล้ว ไม่เพิ่มกลับ
+      let item = db.items.find(i => keyOf(i) === r.key);
+      if (!item) { item = { ...r.info, id: 'c-' + batchId(), stock: 0 }; db.items.push(item); changed = true; }
+      entry = { item, qty: r.location === 'shop' ? item.stock : bo.stock[item.id] || 0 };
+    }
+    const next = r.qty + (stockState.joined && base !== undefined ? entry.qty - base : 0);
+    if (next !== entry.qty) { if (r.location === 'shop') entry.item.stock = next; else bo.stock[entry.item.id] = next; changed = true; }
+    stockState.base[k] = r.qty;
+  });
+  stockState.joined = true;
+  if (changed) { saveDB(); renderAll(); }
+  saveStock();
+}
+async function syncStock() {
+  if (stockState.out) { await sendStock(stockState.out); stockState.out = null; saveStock(); }
+  let rows = await getStock();
+  stockReady = rows.length > 0;
+  if (!rows.length) return;
+  if (stockState.joined) {
+    const moves = [];
+    Object.entries(localStock()).forEach(([k, e]) => {
+      const delta = e.qty - (stockState.base[k] || 0);
+      if (delta || stockState.base[k] === undefined) { moves.push(move(k, e, delta)); stockState.base[k] = e.qty; }
+    });
+    if (moves.length) {
+      stockState.out = { id: batchId(), moves }; saveStock();
+      await sendStock(stockState.out); stockState.out = null; saveStock();
+      rows = await getStock();
+    }
+  }
+  applyStock(rows);
+}
+async function seedStock() {
+  const local = localStock();
+  await sendStock({ id: batchId(), seed: true, moves: Object.entries(local).map(([k, e]) => move(k, e, e.qty)) });
+  stockState = { base: {}, out: null, joined: false }; saveStock();
+}
 async function sync() {
   if (busy) return;
   busy = true;
@@ -2176,6 +2273,7 @@ async function sync() {
     if (!online || !session) return;
     if (Date.now() > session.until) await token({ refresh_token: session.refresh }, 'refresh_token');
     await syncStore();
+    await syncStock();
     const list = pending().sort((a, b) => b.kind.endsWith('bill') - a.kind.endsWith('bill'));
     for (let i = 0; i < list.length; i += 100) {
       const part = list.slice(i, i + 100).map(r => ({ ...r, mark: hash(JSON.stringify(r.data)) }));
@@ -2199,9 +2297,15 @@ function panel() {
   const login = !session && owner ? `<div class="field"><label>อีเมล (แนะนำบัญชีเครื่องขาย)</label><input id="cloudEmail" type="email"></div><div class="field"><label>รหัสผ่าน</label><input id="cloudPass" type="password"></div>` : '';
   const who = session ? (owner ? `<div>${esc(session.email || '')} ${kind}</div>` : '') : owner ? '' : '<div>ให้เจ้าของร้านเข้าระบบคลาวด์</div>';
   openModal(`<h3>สถานะคลาวด์</h3><div id="cloudInfo"></div>${who}${login}
+  ${session && owner && stockReady === false ? '<button type="button" class="btn-soft" id="cloudSeed">ใช้สต๊อกเครื่องนี้เป็นสต๊อกกลาง</button>' : ''}
   <div class="modal-foot"><button class="btn-ghost" onclick="closeModal()">ปิด</button>${session && owner ? '<button class="btn-soft" id="cloudOut">ออกจากคลาวด์</button>' : ''}${session ? '<button class="btn-primary" id="cloudSend">ส่งตอนนี้</button>' : owner ? '<button class="btn-primary" id="cloudIn">เข้าระบบ</button>' : ''}</div>`);
   paint();
   if (session) {
+    if ($('cloudSeed')) $('cloudSeed').onclick = async () => {
+      const b = $('cloudSeed');
+      if (b.textContent !== 'กดอีกครั้งเพื่อยืนยัน') { b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return; }
+      try { await seedStock(); await sync(); toast(lastError || 'ตั้งสต๊อกกลางแล้ว'); closeModal(); } catch (e) { toast(e.message); }
+    };
     $('cloudSend').onclick = async () => { await sync(); toast(!online ? 'ยังออฟไลน์ บิลยังอยู่ในเครื่อง' : lastError || 'ส่งข้อมูลแล้ว'); };
     if (owner) $('cloudOut').onclick = () => { session = null; write('pos_cloud_session', null); closeModal(); paint(); };
   } else if (owner) {
