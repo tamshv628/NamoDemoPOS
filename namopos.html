@@ -499,6 +499,12 @@ th{color:var(--muted);font-size:12px;font-weight:700;background:#f8fafc;white-sp
 
 <!-- 7. Reports -->
 <section class="view" id="view-reports">
+<div class="card" id="allBox" style="padding:14px;margin-bottom:14px">
+<h3>ยอดรวมทุกเครื่อง (จากคลาวด์)</h3>
+<div class="field"><label>ตั้งแต่วันที่</label><input type="date" id="allFrom"></div>
+<div class="field"><label>ถึงวันที่</label><input type="date" id="allTo"></div>
+<button type="button" class="btn-primary" id="allLoad">ดูยอดรวม</button>
+<div id="allResult"></div></div>
 <div class="field" id="reportSourceBox"><label>ดูสรุปยอดของ</label><select id="reportSource"><option value="shop">หน้าร้าน</option><option value="booth">บูธ</option></select></div>
   <div class="container">
     <div class="card">
@@ -1167,7 +1173,7 @@ function ensureCustCodes() {
   db.customers.forEach(c => {
     if (c.code) return;
     db.custSeq = (db.custSeq || 0) + 1;
-    c.code = `C${String(db.custSeq).padStart(4, '0')}-${new Date().getFullYear()}`;
+    c.code = `C${String(db.custSeq).padStart(4, '0')}-${new Date().getFullYear()}-${(localStorage.getItem('pos_cloud_device') || '').replace(/"/g, '').slice(0, 3).toUpperCase()}`.replace(/-$/, '');
     added = true;
   });
   if (added) saveDB();
@@ -1272,6 +1278,8 @@ function renderReports() {
   const [from, to] = reportRange();
   $('rpRangeText').textContent = $('rpPeriod').value === 'all' ? 'ทุกวัน' : `${from || 'เริ่มแรก'} ถึง ${to === '9999-12-31' ? 'ล่าสุด' : to}`;
   $('reportSourceBox').classList.toggle('hidden', !isAdmin());
+  $('allBox').classList.toggle('hidden', !isAdmin());
+  if (!isAdmin()) $('allResult').innerHTML = '';
   const paidAll = (isAdmin() && $('reportSource').value === 'booth' ? boothData().bills : db.receipts).filter(r => r.status === 'PAID' && ymd(r.time) >= from && ymd(r.time) <= to);
   const paid = filterType === 'ALL'
     ? paidAll
@@ -2137,9 +2145,10 @@ function records() {
   ensureCustCodes();
   const bo = boothData(), out = [];
   const add = (kind, id, data) => out.push({ kind, id: String(id), data });
-  db.receipts.forEach(r => add('bill', r.id, r));
-  bo.bills.forEach(r => add('booth_bill', r.id, r));
-  db.items.forEach(i => add('item', i.id, { ...i, boothStock: bo.stock[i.id] || 0 }));
+  const clean = ({ profit, ...r }) => ({ ...r, items: (r.items || []).map(({ cost, ...i }) => i) });
+  db.receipts.forEach(r => add('bill', r.id, clean(r)));
+  bo.bills.forEach(r => add('booth_bill', r.id, clean(r)));
+  db.items.forEach(({ cost, ...i }) => add('item', i.id, { ...i, boothStock: bo.stock[i.id] || 0 }));
   db.customers.forEach(c => add('customer', c.id || c.code, c));
   return out;
 }
@@ -2219,7 +2228,7 @@ async function sendStock(batch) {
   const res = await call('/rest/v1/rpc/apply_stock', { method: 'POST', headers: auth(), body: JSON.stringify({ p_id: batch.id, p_moves: batch.moves, p_seed: !!batch.seed }) });
   if (!res.ok) throw new Error('ส่งสต๊อกไม่สำเร็จ (' + res.status + ')');
 }
-const move = (k, e, delta) => { const [key, location] = k.split(/\|(?=[a-z]+$)/); const { stock, id, ...info } = e.item; return { key, location, delta, info }; };
+const move = (k, e, delta) => { const [key, location] = k.split(/\|(?=[a-z]+$)/); const { stock, id, cost, ...info } = e.item; return { key, location, delta, info }; };
 const batchId = () => device + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function applyStock(rows) {
   const local = localStock(), bo = boothData();
@@ -2228,7 +2237,7 @@ function applyStock(rows) {
     const k = r.key + '|' + r.location, base = stockState.base[k];
     let entry = local[k];
     if (!entry) {
-      if (base !== undefined) return; // ลบในเครื่องนี้แล้ว ไม่เพิ่มกลับ
+      if (base !== undefined || productState.gone.includes(r.key)) return; // ลบในเครื่องนี้แล้ว ไม่เพิ่มกลับ
       let item = db.items.find(i => keyOf(i) === r.key);
       if (!item) { item = { ...r.info, id: 'c-' + batchId(), stock: 0 }; db.items.push(item); changed = true; }
       entry = { item, qty: r.location === 'shop' ? item.stock : bo.stock[item.id] || 0 };
@@ -2265,6 +2274,81 @@ async function seedStock() {
   await sendStock({ id: batchId(), seed: true, moves: Object.entries(local).map(([k, e]) => move(k, e, e.qty)) });
   stockState = { base: {}, out: null, joined: false }; saveStock();
 }
+/* สินค้าและราคากลาง: บัญชีเจ้าของแก้ได้ เครื่องอื่นรับอย่างเดียว */
+let productState = read('pos_cloud_products', { base: {}, gone: [], joined: false });
+const sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
+const infoOf = ({ id, stock, cost, ...info }) => sorted(info);
+async function syncProducts() {
+  const admin = session.role === 'admin', res = await call('/rest/v1/pos_records?select=kind,id,data&device_id=eq.shared&kind=in.(product,product_cost)&order=kind,id&limit=1000', { headers: auth() });
+  if (!res.ok) throw new Error('ดึงรายการสินค้าไม่ได้ (' + res.status + ')');
+  const remote = {}, costs = {};
+  (await res.json()).forEach(r => r.kind === 'product' ? remote[r.id] = r.data : costs[r.id] = r.data.cost);
+  const sig = (info, cost) => hash(JSON.stringify(admin ? [sorted(info), +cost || 0] : sorted(info)));
+  const local = {};
+  db.items.forEach(i => { const k = keyOf(i); if (!local[k]) local[k] = i; });
+  const first = !productState.joined && Object.keys(remote).length > 0, push = [], next = { ...productState.base }, gone = new Set(productState.gone);
+  let changed = false;
+  new Set([...Object.keys(remote), ...Object.keys(local), ...Object.keys(productState.base)]).forEach(k => {
+    const l = local[k], b = productState.base[k], r = remote[k];
+    const send = (data, cost) => { push.push({ kind: 'product', id: k, data }); if (cost !== undefined) push.push({ kind: 'product_cost', id: k, data: { cost } }); };
+    if (admin && !first && l && (b !== undefined ? sig(infoOf(l), l.cost) !== b : !r || r.deleted)) {
+      send(infoOf(l), +l.cost || 0); next[k] = sig(infoOf(l), l.cost); gone.delete(k);
+    } else if (admin && !l && b !== undefined) {
+      if (r) send({ ...r, deleted: true }); delete next[k]; gone.add(k);
+    } else if (r && r.deleted) {
+      if (l) { db.items.splice(db.items.indexOf(l), 1); changed = true; }
+      delete next[k]; gone.add(k);
+    } else if (r) {
+      gone.delete(k);
+      const item = l || { id: 'c-' + batchId(), stock: 0 };
+      if (!l) { db.items.push(item); delete stockState.base[k + '|shop']; delete stockState.base[k + '|booth']; changed = true; }
+      const want = admin && costs[k] !== undefined ? costs[k] : item.cost;
+      if (!l || sig(infoOf(item), item.cost) !== sig(r, want)) { Object.assign(item, r); if (want !== undefined) item.cost = want; changed = true; }
+      next[k] = sig(infoOf(item), item.cost);
+    }
+  });
+  if (push.length) {
+    const put = await call('/rest/v1/pos_records?on_conflict=device_id,kind,id', {
+      method: 'POST', headers: { ...auth(), Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(push.map(p => ({ device_id: 'shared', ...p, updated_at: new Date().toISOString() })))
+    });
+    if (!put.ok) throw new Error('ส่งรายการสินค้าไม่ได้ (' + put.status + ')');
+  }
+  productState = { base: next, gone: [...gone], joined: productState.joined || admin || Object.keys(remote).length > 0 };
+  if (changed) { saveDB(); renderAll(); }
+  write('pos_cloud_products', productState);
+}
+/* รายชื่อลูกค้ากลาง (ชื่อ เบอร์ ไอดี) — ยอดซื้อและแต้มยังแยกตามเครื่อง */
+let custState = read('pos_cloud_customers', { base: {} });
+async function syncCustomers() {
+  const res = await call('/rest/v1/pos_records?select=id,data&device_id=eq.shared&kind=eq.customer&order=id&limit=1000', { headers: auth() });
+  if (!res.ok) throw new Error('ดึงรายชื่อลูกค้าไม่ได้ (' + res.status + ')');
+  const remote = Object.fromEntries((await res.json()).map(r => [r.id, r.data]));
+  db.customers.forEach(c => { if (!c.id) c.id = 'cu-' + batchId(); });
+  const local = Object.fromEntries(db.customers.map(c => [c.id, c])), base = custState.base, next = { ...base }, push = [];
+  const pick = c => ({ name: c.name || '', phone: c.phone || '', code: c.code || '' }), sig = c => hash(JSON.stringify(pick(c)));
+  let changed = false;
+  new Set([...Object.keys(remote), ...Object.keys(local), ...Object.keys(base)]).forEach(k => {
+    const l = local[k], b = base[k], r = remote[k];
+    if (l && !r?.deleted && (b !== undefined ? sig(l) !== b : !r)) { push.push({ id: k, data: pick(l) }); next[k] = sig(l); }
+    else if (!l && b !== undefined && r) { push.push({ id: k, data: { ...r, deleted: true } }); delete next[k]; }
+    else if (r?.deleted) { if (l) { db.customers.splice(db.customers.indexOf(l), 1); changed = true; } delete next[k]; }
+    else if (r) {
+      if (!l) { db.customers.push({ id: k, spent: 0, points: 0, ...pick(r) }); changed = true; }
+      else if (sig(l) !== sig(r)) { Object.assign(l, pick(r)); changed = true; }
+      next[k] = sig(r);
+    }
+  });
+  if (push.length) {
+    const put = await call('/rest/v1/pos_records?on_conflict=device_id,kind,id', {
+      method: 'POST', headers: { ...auth(), Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(push.map(p => ({ device_id: 'shared', kind: 'customer', ...p, updated_at: new Date().toISOString() })))
+    });
+    if (!put.ok) throw new Error('ส่งรายชื่อลูกค้าไม่ได้ (' + put.status + ')');
+  }
+  custState = { base: next }; write('pos_cloud_customers', custState);
+  if (changed) { saveDB(); renderAll(); }
+}
 async function sync() {
   if (busy) return;
   busy = true;
@@ -2273,6 +2357,8 @@ async function sync() {
     if (!online || !session) return;
     if (Date.now() > session.until) await token({ refresh_token: session.refresh }, 'refresh_token');
     await syncStore();
+    await syncProducts();
+    await syncCustomers();
     await syncStock();
     const list = pending().sort((a, b) => b.kind.endsWith('bill') - a.kind.endsWith('bill'));
     for (let i = 0; i < list.length; i += 100) {
@@ -2315,6 +2401,38 @@ function panel() {
     };
   }
 }
+/* ยอดรวมทุกเครื่อง สำหรับเจ้าของ */
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('allFrom').value = $('allTo').value = today();
+$('allLoad').onclick = async () => {
+  const out = $('allResult');
+  if (!isAdmin()) return;
+  if (!session) { out.textContent = 'ยังไม่ได้เข้าคลาวด์ กดป้ายออนไลน์ด้านเมนูเพื่อเข้าระบบ'; return; }
+  const from = new Date($('allFrom').value + 'T00:00:00'), to = new Date($('allTo').value + 'T23:59:59.999');
+  if (!(from <= to)) { out.textContent = 'เลือกช่วงวันที่ให้ถูกต้อง'; return; }
+  out.textContent = 'กำลังโหลด...';
+  try {
+    await sync();
+    const rows = [];
+    for (let off = 0; ; off += 1000) {
+      const res = await call(`/rest/v1/pos_records?select=device_id,kind,id,data&kind=in.(bill,booth_bill)&data->>time=gte.${from.toISOString()}&data->>time=lte.${to.toISOString()}&order=device_id,kind,id&limit=1000&offset=${off}`, { headers: auth() });
+      if (!res.ok) throw new Error('โหลดไม่ได้ (' + res.status + ')');
+      const part = await res.json();
+      rows.push(...part);
+      if (part.length < 1000) break;
+    }
+    const seen = new Set(), bills = rows.filter(r => { const k = r.kind + r.id + r.data.time; if (seen.has(k)) return false; seen.add(k); return true; });
+    const paid = bills.filter(r => r.data.status === 'PAID');
+    const total = l => l.reduce((a, r) => a + (+r.data.total || 0), 0);
+    const line = (a, l) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #ddd"><span>${esc(a)} (${l.length} บิล)</span><strong>${fmt(total(l))}</strong></div>`;
+    const group = (title, key) => { const m = {}; paid.forEach(r => (m[key(r)] = m[key(r)] || []).push(r)); return `<h4>${title}</h4>` + Object.entries(m).map(([k, l]) => line(k, l)).join(''); };
+    out.innerHTML = line('รวมทั้งหมด', paid)
+      + group('แยกหน้าร้าน / บูธ', r => r.kind === 'booth_bill' ? 'บูธ' : 'หน้าร้าน')
+      + group('แยกวิธีชำระ', r => r.data.payMethod || '-')
+      + group('แยกคนขาย', r => r.data.cashier || '-')
+      + '<h4>บิลล่าสุด</h4>' + bills.sort((a, b) => b.data.time.localeCompare(a.data.time)).slice(0, 100).map(r => `<div style="padding:6px 0;border-bottom:1px solid #ddd">${esc(r.id)} · ${new Date(r.data.time).toLocaleString()} · ${esc(r.data.cashier || '')} · ${fmt(r.data.total)}${r.data.status === 'PAID' ? '' : ' (ยกเลิก/คืน)'}</div>`).join('');
+  } catch (e) { out.textContent = e.name === 'AbortError' || e instanceof TypeError ? 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ต' : e.message; }
+};
 const btn = document.createElement('button');
 btn.type = 'button'; btn.id = 'cloudBtn'; btn.className = 'btn-soft btn-sm'; btn.onclick = panel;
 $('shiftBtn').after(btn);
@@ -2323,6 +2441,7 @@ addEventListener('offline', () => { online = false; paint(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 setInterval(sync, 15000);
 paint(); sync();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>
