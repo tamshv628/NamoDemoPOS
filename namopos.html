@@ -262,6 +262,38 @@ th{color:var(--muted);font-size:12px;font-weight:700;background:#f8fafc;white-sp
   .sticky-total { top: 12px !important; }
   .cart { top: 12px !important; }
 }
+/* ปุ่ม ☰ และเมนูเลื่อนจากซ้าย */
+#menuBtn { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; z-index: 76; width: 46px; height: 46px; min-height: 46px; padding: 0 !important; font-size: 22px !important; border: 0; border-radius: 10px; background: #0f766e; color: #fff; }
+#menuBtn.warn::after { content: ''; position: absolute; top: -3px; right: -3px; width: 14px; height: 14px; border-radius: 50%; background: #dc2626; border: 2px solid #fff; }
+#navShade { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 74; }
+@media not all and (min-width: 768px) and (min-height: 600px) {
+  .topbar { padding-left: 62px !important; z-index: 70 !important; }
+  .topbar .nav { position: fixed; top: 0; bottom: 0; left: 0; width: min(78vw, 300px); flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; margin: 0; padding: 64px 10px 20px; overflow-y: auto; background: #0f172a; z-index: 75; transform: translateX(-105%); visibility: hidden; transition: transform .22s, visibility .22s; }
+  .topbar .nav button { flex: none; text-align: left; }
+  body.nav-open .topbar { z-index: 75 !important; }
+  body.nav-open .topbar .nav { transform: none; visibility: visible; }
+  body.nav-open { overflow: hidden; }
+  #drawerFoot { position: fixed; left: 0; bottom: 0; width: min(78vw, 300px); display: flex; flex-direction: column; gap: 8px; padding: 12px 10px calc(env(safe-area-inset-bottom, 0px) + 14px); background: #0f172a; border-top: 1px solid #334155; z-index: 76; transform: translateX(-105%); visibility: hidden; transition: transform .22s, visibility .22s; }
+  body.nav-open #drawerFoot { transform: none; visibility: visible; }
+  .topbar .nav { padding-bottom: 150px !important; }
+  body.nav-open #navShade { display: block; z-index: 72; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .topbar { padding-top: 60px !important; }
+  body.side-off { padding-left: 0; padding-top: 58px; }
+  body.side-off .topbar { display: none; }
+}
+/* ตะกร้าแบบกระชับบนมือถือ */
+@media (max-width: 600px) {
+  .cart-items { gap: 6px; }
+  .c-item { padding: 5px 8px; }
+  .c-item .c-row { align-items: center; margin-top: 2px !important; }
+  .c-item strong, .c-item .c-row > span { font-size: 14px !important; }
+  .c-item .muted { font-size: 12px !important; }
+  .c-item .c-qty { gap: 5px; }
+  .c-item .c-qty button { width: 40px; height: 34px; min-height: 34px; padding: 0 !important; font-size: 16px !important; }
+  .c-item .c-qty span { font-size: 14px !important; }
+}
 </style>
 </head>
 <body>
@@ -2442,6 +2474,37 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sync
 setInterval(sync, 15000);
 paint(); sync();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+<script>
+(() => {
+  const wide = matchMedia('(min-width: 768px) and (min-height: 600px)');
+  const btn = document.createElement('button'), shade = document.createElement('div');
+  btn.type = 'button'; btn.id = 'menuBtn'; btn.textContent = '☰'; btn.setAttribute('aria-label', 'เมนู');
+  shade.id = 'navShade';
+  document.body.append(shade);
+  document.querySelector('.topbar').before(btn);
+  const close = () => document.body.classList.remove('nav-open');
+  btn.onclick = () => document.body.classList.toggle(wide.matches ? 'side-off' : 'nav-open');
+  shade.onclick = close;
+  document.querySelector('.topbar .nav').addEventListener('click', e => { if (e.target.closest('button')) close(); });
+  wide.addEventListener('change', close);
+
+  /* มือถือ: ปุ่มคลาวด์และออกจากระบบอยู่ท้ายเมนูข้าง */
+  const foot = document.createElement('div'), home = document.querySelector('.topbar .top-right');
+  foot.id = 'drawerFoot';
+  document.querySelector('.topbar').append(foot);
+  const logout = [...home.querySelectorAll('button')].find(b => b.textContent.trim() === 'ออกจากระบบ');
+  const cloud = document.getElementById('cloudBtn');
+  const place = () => (wide.matches ? home : foot).append(...[cloud, logout].filter(Boolean));
+  foot.addEventListener('click', close);
+  wide.addEventListener('change', place);
+  place();
+  if (cloud) {
+    const mark = () => btn.classList.toggle('warn', /ออฟไลน์|บิลรอส่ง/.test(cloud.textContent));
+    new MutationObserver(mark).observe(cloud, { childList: true, characterData: true, subtree: true });
+    mark();
+  }
 })();
 </script>
 </body>
