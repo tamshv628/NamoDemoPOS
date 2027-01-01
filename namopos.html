@@ -294,6 +294,7 @@ th{color:var(--muted);font-size:12px;font-weight:700;background:#f8fafc;white-sp
   .c-item .c-qty button { width: 40px; height: 34px; min-height: 34px; padding: 0 !important; font-size: 16px !important; }
   .c-item .c-qty span { font-size: 14px !important; }
 }
+@media not all and (min-width: 768px) and (min-height: 600px) { .topbar .nav [data-view=tickets] { display: none !important; } }
 </style>
 </head>
 <body>
@@ -2505,6 +2506,28 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
     new MutationObserver(mark).observe(cloud, { childList: true, characterData: true, subtree: true });
     mark();
   }
+})();
+</script>
+<script>
+/* ปุ่มพักบิล / บิลพัก บนแถบยอดเงินหน้าขาย */
+(() => {
+  const bar = document.getElementById('stickyCheckoutBtn'), hold = document.getElementById('holdBtn');
+  const tab = document.querySelector('.nav [data-view=tickets]');
+  if (!bar || !hold || !tab) return;
+  const make = (id, cls, go) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.onclick = go; return b; };
+  const park = make('barHold', 'btn-soft btn-sm', () => hold.click());
+  const list = make('barTickets', 'btn-soft btn-sm', () => tab.click());
+  park.textContent = 'พักบิล';
+  bar.before(park, list);
+  bar.parentElement.style.flexWrap = 'wrap';
+  const mark = () => {
+    list.textContent = tab.textContent.trim();
+    park.classList.toggle('hidden', hold.classList.contains('hidden'));
+    list.classList.toggle('hidden', hold.classList.contains('hidden') || tab.classList.contains('hidden') || tab.style.display === 'none');
+  };
+  const watch = new MutationObserver(mark);
+  [hold, tab].forEach(el => watch.observe(el, { attributes: true, childList: true, characterData: true, subtree: true }));
+  mark();
 })();
 </script>
 </body>
